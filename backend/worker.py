@@ -17,7 +17,7 @@ from catalog import REPORTS, key, now, params, start
 from db import create, init, tx
 
 ROOT = Path("/bronze")
-LIMIT = min(18, max(1, int(os.getenv("WORKERS", "18"))))
+LIMIT = min(27, max(1, int(os.getenv("WORKERS", "18"))))
 STOP = Event()
 
 
@@ -170,7 +170,7 @@ def claim(slots):
         c.execute(
             """SELECT t.id FROM tasks t JOIN runs r ON r.id=t.run CROSS JOIN control p
         WHERE r.ended IS NULL AND t.status='waiting' AND t.available<=now() AND p.enabled
-        AND (p.cooldown IS NULL OR p.cooldown<now()) ORDER BY t.id LIMIT %s FOR UPDATE OF t SKIP LOCKED""",
+        AND (p.cooldown IS NULL OR p.cooldown<now()) ORDER BY t.priority,t.id LIMIT %s FOR UPDATE OF t SKIP LOCKED""",
             (len(slots),),
         )
         tasks = []
@@ -226,7 +226,7 @@ def serve():
                 with tx() as c:
                     running = tick(c, now().date())
                     c.execute("""UPDATE control SET slots=CASE WHEN cooldown<now()-interval '60 seconds'
-                        THEN least(18,slots+1) ELSE slots END RETURNING slots""")
+                        THEN least(27,slots+1) ELSE slots END RETURNING slots""")
                     capacity = min(LIMIT, c.fetchone()["slots"])
                 checkpoint = stamp + 2
             if running and len(active) < capacity:

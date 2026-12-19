@@ -37,18 +37,28 @@ def plan(first, last):
     for report, (_, kind) in REPORTS.items():
         if kind in ("current", "daily"):
             yield report, "snapshot"
+    months = []
     month = first.replace(day=1)
     while month <= last:
-        yield 630, month.isoformat()
+        months.append(month)
         month = (month + timedelta(days=32)).replace(day=1)
-    left, right = first, last
-    while left <= right:
-        for day in dict.fromkeys((right, left)):
-            for report, (_, kind) in REPORTS.items():
-                if kind == "day":
-                    yield report, day.isoformat()
-        left += timedelta(days=1)
-        right -= timedelta(days=1)
+    days = (last - first).days + 1
+    width = (days + 2) // 3
+    daily = [r for r, (_, kind) in REPORTS.items() if kind == "day"]
+    for step in range(width):
+        if months:
+            yield 630, months.pop().isoformat()
+        offsets = [step]
+        if width + step < days:
+            offsets.append(width + step)
+        if days - 1 - step >= 2 * width:
+            offsets.append(days - 1 - step)
+        for lane in range(len(offsets)):
+            for index, report in enumerate(daily):
+                offset = offsets[(lane + index) % len(offsets)]
+                yield report, (first + timedelta(days=offset)).isoformat()
+    while months:
+        yield 630, months.pop().isoformat()
 
 
 def params(report, period):

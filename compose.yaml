@@ -32,7 +32,7 @@ services:
       <<: *database
       GOBI_API_URL: ${GOBI_API_URL:?}
       GOBI_TOKEN: ${GOBI_TOKEN:?}
-      WORKERS: 18
+      WORKERS: 27
     volumes:
       - bronze:/bronze
     command: python -u worker.py

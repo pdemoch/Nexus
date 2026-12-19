@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS control (
  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
  enabled boolean DEFAULT false, next_run timestamptz, heartbeat timestamptz,
- slots int DEFAULT 18, cooldown timestamptz
+ slots int DEFAULT 27, cooldown timestamptz
 );
 INSERT INTO control(singleton) VALUES(true) ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS runs (
@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS tasks (
  available timestamptz DEFAULT now(), rows_count bigint, bytes bigint, seconds real, error text,
  UNIQUE(run,report,period)
 );
-CREATE INDEX IF NOT EXISTS ready ON tasks(run,id) WHERE status='waiting';
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS priority bigint;
+CREATE INDEX IF NOT EXISTS priority_ready ON tasks(run,priority,id) WHERE status='waiting';
 CREATE INDEX IF NOT EXISTS task_status ON tasks(run,status);
 CREATE TABLE IF NOT EXISTS partitions (
  report int, period text, task bigint REFERENCES tasks, path text NOT NULL UNIQUE,

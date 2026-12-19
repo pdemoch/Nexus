@@ -26,7 +26,7 @@ function draw({reports,control:c,run:r}){
     $('#percent').textContent=fmt(+($('progress').value.toFixed(2)))+'%'
     $('#schedule').textContent='A cada 30 min · '+(!c.enabled?'Agenda pausada':!c.next_run?'Primeiro ciclo 30 min após a carga inicial':new Date(c.next_run)<=new Date()?'Próximo ciclo na fila':'Próximo ciclo em '+time(c.next_run))+' · Brasília'
   }
-  $('#stats').innerHTML=[['Tarefas concluídas',fmt(done)+' / '+fmt(total)],['Workers ativos',sum('busy')+' / 18'],['Linhas na Bronze',fmt(sum('rows'))],['Falhas definitivas',sum('failed')]].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
+  $('#stats').innerHTML=[['Tarefas concluídas',fmt(done)+' / '+fmt(total)],['Workers ativos',sum('busy')+' / '+c.slots],['Linhas na Bronze',fmt(sum('rows'))],['Falhas definitivas',sum('failed')]].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
   $('tbody').innerHTML=reports.map(x=>'<tr><td><code>'+x.id+'</code> '+x.name+'</td><td>'+kinds[x.kind]+'</td><td>'+(x.error||(x.busy?'<em>Extraindo</em>':x.total&&x.done===x.total?'Concluído':'Na fila'))+'</td><td>'+fmt(x.done||0)+' / '+fmt(x.total||0)+'</td><td>'+fmt(x.rows??'—')+'</td><td>'+(x.latest?time(x.latest):'—')+'</td></tr>').join('')
   filter()
 }
