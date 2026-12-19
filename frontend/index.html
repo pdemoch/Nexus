@@ -1,29 +1,12 @@
 <!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Nexus · Planejamento anual</title>
-    <link rel="stylesheet" href="/style.css" />
-  </head>
-  <body>
-    <aside>
-      <strong>Nexus <small>2.0</small></strong>
-      <p>Planejamento anual</p>
-      <label for="cycle">Ano do plano</label
-      ><select id="cycle"></select>
-      <nav aria-label="Etapas"></nav>
-      <small>Ambiente local · Desktop</small>
-    </aside>
-    <main>
-      <header>
-        <h1>Planejamento anual de demanda</h1>
-        <button id="refresh">Atualizar</button>
-      </header>
-      <p id="status" role="status">Carregando o ciclo…</p>
-      <div id="error" role="alert"></div>
-      <section id="work"></section>
-    </main>
-    <script type="module" src="/app.js"></script>
-  </body>
-</html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extrações · Nexus</title><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
+<body><header><strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="#80baff" d="M2 28V4h6l16 17V4h6v24h-6L8 11v17Z"/></svg>Nexus</strong><span>Engenharia de dados</span><a href="http://127.0.0.1:3000/d/nexus-bronze" target="_blank" rel="noopener">Abrir Grafana ↗</a></header>
+<main><div class="line"><div><small>Gobi / Bronze</small><h1>Extrações</h1></div><div><button hidden id="retry">Repetir falhas</button> <button disabled id="toggle">Aguarde</button></div></div>
+<p role="status" id="notice">Conectando ao Nexus…</p>
+<section aria-label="Execução"><div class="line"><h2 id="title">Carga inicial</h2><b id="percent"></b></div>
+<progress aria-label="Progresso da carga" value="0" max="100"></progress>
+<div id="stats"></div><footer id="schedule">Atualização a cada 30 minutos após a carga inicial · Horário de Brasília</footer></section>
+<div class="line"><h2>Relatórios</h2><input type="search" aria-label="Filtrar relatórios" placeholder="Buscar nome ou código"></div>
+<div class="wrap" tabindex="0" role="region" aria-label="Lista de extrações"><table aria-label="Relatórios da Gobi"><thead><tr><th>Relatório</th><th>Retenção</th><th>Execução</th><th>Concluídas</th><th>Linhas na Bronze</th><th>Última gravação</th></tr></thead><tbody></tbody></table></div>
+<p id="empty" hidden>Nenhum relatório corresponde à busca.</p></main></body></html>

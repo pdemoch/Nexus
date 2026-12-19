@@ -1,0 +1,243 @@
+"""Single scheduler with a durable PostgreSQL queue and a bounded HTTP worker pool."""
+
+import gzip
+import os
+import random
+import signal
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Event
+from uuid import uuid4
+
+import httpx
+import ijson
+import psycopg2
+from catalog import REPORTS, key, now, params, start
+from db import create, init, tx
+
+ROOT = Path("/bronze")
+LIMIT = min(18, max(1, int(os.getenv("WORKERS", "18"))))
+STOP = Event()
+
+
+def tick(c, day):
+    c.execute(
+        "UPDATE control SET heartbeat=now() RETURNING enabled,next_run,coalesce(next_run<=now(),false) due,cooldown>now() throttled"
+    )
+    policy = c.fetchone()
+    if not policy["enabled"]:
+        return False
+    c.execute("SELECT * FROM runs WHERE ended IS NULL")
+    active = c.fetchone()
+    if active:
+        c.execute(
+            "SELECT 1 FROM tasks WHERE run=%s AND status IN ('waiting','running') LIMIT 1",
+            (active["id"],),
+        )
+        if c.fetchone():
+            return not policy["throttled"]
+        c.execute("UPDATE runs SET ended=now() WHERE id=%s", (active["id"],))
+        if active["kind"] == "history":
+            c.execute("UPDATE control SET next_run=now()+interval '30 minutes'")
+            return False
+    if policy["due"]:
+        create(c, "rolling", start(day), day)
+        return True
+    return False
+
+
+def fetch(client, report, period, tmp):
+    with client.stream(
+        "GET", f"/v1/reports/{report}/data", params=params(report, period)
+    ) as res:
+        res.raise_for_status()
+        with gzip.open(tmp, "wb", compresslevel=3) as out:
+            for block in res.iter_bytes(131072):
+                out.write(block)
+    count = 0
+    with gzip.open(tmp, "rb") as stream:
+        prefix = stream.read(1)
+        while prefix and prefix.isspace():
+            prefix = stream.read(1)
+        if prefix != b"[":
+            raise ValueError("Formato inválido")
+        stream.seek(0)
+        for row in ijson.items(stream, "item"):
+            if not isinstance(row, dict):
+                raise ValueError("Linha inválida")  # noqa: TRY004 - invalid payload
+            count += 1
+    if not count and REPORTS[report][1] in ("current", "daily"):
+        raise ValueError("Snapshot vazio")
+    return count
+
+
+def publish(task, path, count, captured, seconds):
+    report = task["report"]
+    period = key(report, task["period"], captured)
+    size = path.stat().st_size
+    rel = str(path.relative_to(ROOT))
+    with tx() as c:
+        c.execute(
+            "SELECT path,captured FROM partitions WHERE report=%s AND period=%s FOR UPDATE",
+            (report, period),
+        )
+        old = c.fetchone()
+        if old and old["captured"] > captured:
+            raise ValueError("Captura obsoleta")
+        c.execute(
+            """INSERT INTO partitions(report,period,task,path,rows_count,bytes,captured)
+            VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(report,period) DO UPDATE SET
+            task=excluded.task,path=excluded.path,rows_count=excluded.rows_count,bytes=excluded.bytes,captured=excluded.captured""",
+            (report, period, task["id"], rel, count, size, captured),
+        )
+        c.execute(
+            "UPDATE tasks SET status='done',updated=now(),rows_count=%s,bytes=%s,seconds=%s,error=null WHERE id=%s",
+            (count, size, seconds, task["id"]),
+        )
+        c.execute(
+            "INSERT INTO attempts(task,report,status,seconds) VALUES(%s,%s,'ok',%s)",
+            (task["id"], report, seconds),
+        )
+    if old:
+        try:
+            (ROOT / old["path"]).unlink(missing_ok=True)
+        except OSError:
+            print("Limpeza pendente", task["id"])
+
+
+def failure(task, exc, elapsed):
+    delay = min(300, 5 * 2 ** (task["attempts"] - 1)) + random.random() * 4
+    reason = type(exc).__name__
+    if isinstance(exc, httpx.HTTPStatusError):
+        reason = f"HTTP {exc.response.status_code}"
+        wait = exc.response.headers.get("retry-after", "")
+        if wait.isdigit():
+            delay = max(delay, int(wait))
+    elif type(exc) is ValueError and str(exc) in (
+        "Snapshot vazio",
+        "Formato inválido",
+        "Linha inválida",
+        "Captura obsoleta",
+    ):
+        reason = str(exc)
+    with tx() as c:
+        c.execute(
+            """UPDATE tasks SET status=CASE WHEN attempts>=5 THEN 'failed' ELSE 'waiting' END,
+            error=%s,updated=now(),available=now()+%s*interval '1 second' WHERE id=%s""",
+            (reason, delay, task["id"]),
+        )
+        c.execute(
+            "INSERT INTO attempts(task,report,status,seconds) VALUES(%s,%s,%s,%s)",
+            (task["id"], task["report"], reason, elapsed),
+        )
+        if reason in ("HTTP 401", "HTTP 403"):
+            c.execute("UPDATE control SET enabled=false")
+        if reason == "HTTP 429":
+            c.execute(
+                "UPDATE control SET cooldown=greatest(cooldown,now()+%s*interval '1 second'),slots=greatest(1,slots/2)",
+                (delay,),
+            )
+        c.execute(
+            "SELECT count(*) n FROM (SELECT status FROM attempts ORDER BY id DESC LIMIT 50) x WHERE status NOT IN ('ok','HTTP 429')"
+        )
+        if c.fetchone()["n"] >= 45:
+            c.execute("UPDATE control SET enabled=false")
+    print("Tentativa sem sucesso", task["id"], task["report"], reason)
+
+
+def execute(client, task):
+    t = time.monotonic()
+    tmp = ROOT / (uuid4().hex + ".partial")
+    try:
+        count = fetch(client, task["report"], task["period"], tmp)
+        captured = now()
+        directory = (
+            ROOT / str(task["report"]) / key(task["report"], task["period"], captured)
+        )
+        directory.mkdir(parents=True, exist_ok=True)
+        path = directory / (uuid4().hex + ".json.gz")
+        tmp.replace(path)
+        publish(task, path, count, captured, time.monotonic() - t)
+    except Exception as exc:  # noqa: BLE001 - isolate each remote task
+        failure(task, exc, time.monotonic() - t)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def claim(slots):
+    with tx() as c:
+        c.execute(
+            """SELECT t.id FROM tasks t JOIN runs r ON r.id=t.run CROSS JOIN control p
+        WHERE r.ended IS NULL AND t.status='waiting' AND t.available<=now() AND p.enabled
+        AND (p.cooldown IS NULL OR p.cooldown<now()) ORDER BY t.id LIMIT %s FOR UPDATE OF t SKIP LOCKED""",
+            (len(slots),),
+        )
+        tasks = []
+        for row, slot in zip(c.fetchall(), slots, strict=False):
+            c.execute(
+                """UPDATE tasks SET status='running',attempts=attempts+1,worker=%s,started=now(),updated=now()
+                WHERE id=%s RETURNING *""",
+                (slot, row["id"]),
+            )
+            tasks.append(c.fetchone())
+        return tasks
+
+
+def serve():
+    init()
+    guard = psycopg2.connect("")
+    guard.autocommit = True
+    lock = guard.cursor()
+    lock.execute("SELECT pg_try_advisory_lock(990013)")
+    if not lock.fetchone()[0]:
+        raise RuntimeError("Já existe um coordenador.")
+    with tx() as c:
+        c.execute(
+            "UPDATE tasks SET status='waiting',available=now() WHERE status='running'"
+        )
+        c.execute("SELECT path FROM partitions")
+        live = {ROOT / row["path"] for row in c}
+    for pattern in ("*.partial", "*/*/*.json.gz"):
+        for file in ROOT.glob(pattern):
+            if file not in live:
+                file.unlink(missing_ok=True)
+    base = os.environ["GOBI_API_URL"].rstrip("/")
+    if not base.startswith("https://"):
+        raise RuntimeError("Confira a URL da Gobi.")
+    active = {}
+    checkpoint = 0
+    with (
+        httpx.Client(
+            base_url=base,
+            headers={"Authorization": os.environ["GOBI_TOKEN"]},
+            timeout=httpx.Timeout(900, connect=15),
+        ) as client,
+        ThreadPoolExecutor(LIMIT) as pool,
+    ):
+        while not STOP.is_set():
+            for i, f in list(active.items()):
+                if f.done():
+                    f.result()
+                    del active[i]
+            stamp = time.monotonic()
+            if stamp >= checkpoint:
+                lock.execute("SELECT 1")
+                with tx() as c:
+                    running = tick(c, now().date())
+                    c.execute("""UPDATE control SET slots=CASE WHEN cooldown<now()-interval '60 seconds'
+                        THEN least(18,slots+1) ELSE slots END RETURNING slots""")
+                    capacity = min(LIMIT, c.fetchone()["slots"])
+                checkpoint = stamp + 2
+            if running and len(active) < capacity:
+                free = [i for i in range(1, LIMIT + 1) if i not in active][
+                    : capacity - len(active)
+                ]
+                for task in claim(free):
+                    active[task["worker"]] = pool.submit(execute, client, task)
+            STOP.wait(0.25 if running else 1)
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: STOP.set())
+    serve()

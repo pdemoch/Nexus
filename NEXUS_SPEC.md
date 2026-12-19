@@ -1,18 +1,11 @@
-# Nexus 2.0 · Primeira entrega da reconstrução
+# Blueprint Nexus · Bronze · 19/12/2026
+Escopo desktop conforme PRODUCT.md e DESIGN.md v1. Apenas ingestão Gobi e observabilidade. FORJA é independente. Normalização e planejamento ficam para outro ciclo.
 
-19/12/2026. O objetivo é fechar o planejamento anual de demanda por SKU em desktop. Tecnologia inicial escolhida para reduzir dependências: FastAPI, PostgreSQL 16 e interface em JavaScript nativo. A definição visual está em DESIGN.md. O aplicativo pode ser instalado sem a FORJA.
+- America/Sao_Paulo. Primeira carga desde 01/01/2021 até a data de início inclusive. Após encerrá-la, esperar 30 minutos. Depois, iniciar a cada 30 minutos contados do início da atualização anterior. Se exceder o intervalo, executar uma atualização assim que liberar a fila, recalculando a janela atual. Sem sobreposição ou rotinas extras.
+- 150, 589, 590, 592, 595, 596, 617, 619 e 629 por dia. Reprocessar desde o primeiro dia dos três meses anteriores até hoje inclusive. 630 por competência com ambas as datas no dia 01. Em 19/12/2026 são 19.690 tarefas iniciais e 1.001 a cada atualização desde 01/09.
+- 152, 188, 611 e 614 substituem o snapshot atual. 591, 624 e 625 substituem a captura do mesmo dia de conclusão e preservam a última válida de cada dia. Uma consulta sem datas por snapshot por execução. Não há retroatividade para snapshots nem garantia de captura em dias sem ciclo concluído para o relatório.
+- Até 18 workers. Cada arquivo é validado antes da troca transacional do caminho por relatório e período. Falhas preservam o arquivo anterior. Respostas temporais vazias válidas substituem o período. Snapshots vazios são rejeitados. Sem deduplicação interna da resposta bruta.
+- Até cinco tentativas. HTTP 429 reduz capacidade. Erros de autorização e falhas em massa pausam a fila. Pausar permite concluir requisições em andamento. Repetir falhas atua na execução mais recente. Uma execução pode encerrar com falhas. Verificar falhas antes do próximo ciclo, especialmente para datas fora da janela. O histórico operacional de tentativas cresce continuamente.
 
-## Contratos
-
-- Uma linha de vendas agregada por fonte, período e SKU. A importação da aba Vendas é um novo contrato de Excel. Os 12 campos representam os meses do ano anterior. O site é um total anual independente.
-- A API Gobi usa a autorização do ambiente. O cadastro 152 fornece descrição, segmento e categoria. As requisições temporais são diárias e agregadas por mês antes de publicar. Falhas interrompem a carga antes de substituir o mês. A fonte 150 usa produto e qtpedido. A fonte 629 usa produto e qtd.
-- O portfólio inclui produtos com movimento positivo em qualquer fonte. A aprovação requer 12 meses de carga 150 e pelo menos um produto. A seleção, os rótulos e o histórico são congelados na aprovação.
-- A previsão inicial repete o mesmo mês do ano anterior para cada SKU. Somente os pedidos do 150 alimentam a previsão. Um SKU exclusivo do site parte de zero. A primeira entrega não prevê por cliente.
-- O orçamento parte da previsão e aceita ajustes mensais não negativos. Cada transição exige a revisão atual do ciclo. A aprovação é definitiva nesta versão. Os eventos gravam alterações e decisões.
-- O banco começa vazio. O contrato SQL inicial está em backend/schema.sql. Alterações posteriores exigirão migração versionada. A revisão por projeto, limpeza do histórico e reversão de ciclos não são fornecidas nesta fase.
-
-## Evidências e limites
-
-Os testes automatizados cobrem a planilha modelo, rejeição de quantidades inválidas e leitura simulada do 629 em 28 partições. O catálogo 152 foi consultado na Gobi sem persistência e retornou 13.861 SKUs. A verificação no Edge usou outra base e a planilha fictícia. Foram conferidos portfólio, previsão sem dupla contagem, edição, persistência após recarga e aprovação.
-
-Faltam testes reais dos relatórios 150 e 629, reconciliação de valores, análise de volume e desempenho, dados por cliente, modelos estatísticos comparados, reabertura de versões, permissões e operação multiusuário. A versão inicial não reproduz a fila histórica, a camada Bronze, o importador de paletização nem os demais relatórios do sistema anterior. Não habilitar agendamento automático antes de validar os contratos.
+## Verificação
+Testes de calendário, contagem, unicidade, parâmetros do 630 e virada do dia. Agendador verificado com tabelas temporárias no PostgreSQL. Edge desktop e janela estreita com movimento reduzido, navegação por Tab, estado vazio por filtro, carregamento, erro de conexão e sucesso com dados reais. Axe sem violações nos estados desktop, vazio estreito e erro. Impeccable detect sem achados. A duração do ciclo real depende da Gobi.

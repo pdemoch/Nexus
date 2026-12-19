@@ -1,2 +1,2 @@
-# Nexus desktop
-Mesa de planejamento para monitores a partir de 1280 px. Navegação lateral azul-marinho, superfícies claras, verde para ações e âmbar para dados pendentes. Segoe UI e algarismos tabulares. Tabelas densas com cabeçalho e primeira coluna fixos. Foco visível, teclado, estados de erro e confirmação e movimento reduzido. Não há versão móvel.
+# Nexus · Perfil 1
+Painel claro de operação, azul profundo, marca geométrica e números tabulares em Segoe UI. Movimento breve de progresso e foco visível, sem animação quando solicitado pelo sistema. Tabela compacta e filtros por teclado.

@@ -1,30 +1,69 @@
-name: nexus-anual
+name: nexus
+x-runtime: &runtime
+  image: nexus-bronze:local
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+  environment: &database
+    PGHOST: db
+    PGUSER: ${POSTGRES_USER:?}
+    PGDATABASE: ${POSTGRES_DB:?}
+    PGPASSWORD: ${POSTGRES_PASSWORD:?}
+    TZ: America/Sao_Paulo
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?}
       POSTGRES_USER: ${POSTGRES_USER:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
     volumes:
-      - planning:/var/lib/postgresql/data
+      - metadata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL","pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB -h 127.0.0.1"]
       interval: 3s
-      retries: 30
-  app:
+      retries: 25
+  worker:
+    <<: *runtime
     build: .
-    depends_on:
-      db:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:5174:8000"
     environment:
-      PGHOST: db
-      PGDATABASE: ${POSTGRES_DB}
-      PGUSER: ${POSTGRES_USER}
-      PGPASSWORD: ${POSTGRES_PASSWORD}
-      GOBI_API_URL: ${GOBI_API_URL}
-      GOBI_TOKEN: ${GOBI_TOKEN}
+      <<: *database
+      GOBI_API_URL: ${GOBI_API_URL:?}
+      GOBI_TOKEN: ${GOBI_TOKEN:?}
+      WORKERS: 18
+    volumes:
+      - bronze:/bronze
+    command: python -u worker.py
+    stop_grace_period: 25s
+  api:
+    <<: *runtime
+    ports: ["127.0.0.1:5174:8000"]
+    volumes:
+      - ./frontend:/srv/frontend:ro
+      - bronze:/bronze:ro
+    command: uvicorn api:app --host 0.0.0.0 --port 8000
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    volumes:
+      - ./monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - metrics:/prometheus
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./monitor/provisioning:/etc/grafana/provisioning:ro
+      - ./monitor/panels:/dashboards:ro
+      - grafana:/var/lib/grafana
 volumes:
-  planning:
+  metadata:
+  bronze:
+  metrics:
+  grafana:

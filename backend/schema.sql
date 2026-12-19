@@ -1,20 +1,30 @@
-CREATE TABLE IF NOT EXISTS loads (
- source text NOT NULL, period text NOT NULL, rows_count int NOT NULL,
- loaded_at timestamptz DEFAULT now(), PRIMARY KEY(source,period)
+CREATE TABLE IF NOT EXISTS control (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ enabled boolean DEFAULT false, next_run timestamptz, heartbeat timestamptz,
+ slots int DEFAULT 18, cooldown timestamptz
 );
-CREATE TABLE IF NOT EXISTS products (sku text PRIMARY KEY, label text NOT NULL, segment text, category text);
-CREATE TABLE IF NOT EXISTS sales (
- source text NOT NULL, period text NOT NULL, sku text NOT NULL, qty numeric NOT NULL CHECK(qty>=0),
- PRIMARY KEY(source,period,sku)
+INSERT INTO control(singleton) VALUES(true) ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS runs (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ kind text NOT NULL, first_day date NOT NULL,last_day date NOT NULL,
+ started timestamptz NOT NULL DEFAULT now(), ended timestamptz
 );
-CREATE TABLE IF NOT EXISTS cycles (
- year int PRIMARY KEY, stage text NOT NULL CHECK(stage IN ('portfolio','forecast','budget','approved')),
- revision int NOT NULL DEFAULT 0, approved_at timestamptz
+CREATE UNIQUE INDEX IF NOT EXISTS single_active ON runs((1)) WHERE ended IS NULL;
+CREATE TABLE IF NOT EXISTS tasks (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, run bigint REFERENCES runs,
+ report int NOT NULL, period text NOT NULL, status text DEFAULT 'waiting',
+ attempts int DEFAULT 0, worker int, started timestamptz, updated timestamptz DEFAULT now(),
+ available timestamptz DEFAULT now(), rows_count bigint, bytes bigint, seconds real, error text,
+ UNIQUE(run,report,period)
 );
-CREATE TABLE IF NOT EXISTS plans (
- year int REFERENCES cycles, sku text NOT NULL, label text NOT NULL, segment text, category text,
- history jsonb NOT NULL, site numeric NOT NULL, forecast jsonb, budget jsonb, PRIMARY KEY(year,sku)
+CREATE INDEX IF NOT EXISTS ready ON tasks(run,id) WHERE status='waiting';
+CREATE INDEX IF NOT EXISTS task_status ON tasks(run,status);
+CREATE TABLE IF NOT EXISTS partitions (
+ report int, period text, task bigint REFERENCES tasks, path text NOT NULL UNIQUE,
+ rows_count bigint NOT NULL,bytes bigint NOT NULL, captured timestamptz NOT NULL,
+ PRIMARY KEY(report,period)
 );
-CREATE TABLE IF NOT EXISTS events (
- id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, year int, action text NOT NULL, detail jsonb, created timestamptz DEFAULT now()
+CREATE TABLE IF NOT EXISTS attempts (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, task bigint REFERENCES tasks, report int,
+ status text, seconds real, finished timestamptz DEFAULT now()
 );
