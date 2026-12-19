@@ -1,0 +1,1 @@
+"""Website sales database repositories."""

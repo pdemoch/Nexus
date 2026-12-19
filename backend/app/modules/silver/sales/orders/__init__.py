@@ -1,0 +1,1 @@
+"""Sales order Silver domain."""
