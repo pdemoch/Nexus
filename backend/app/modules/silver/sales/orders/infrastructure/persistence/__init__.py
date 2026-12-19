@@ -1,1 +1,0 @@
-"""Sales order database repositories."""

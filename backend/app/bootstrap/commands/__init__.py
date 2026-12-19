@@ -1,1 +1,0 @@
-"""One-shot application commands."""

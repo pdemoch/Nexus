@@ -1,1 +1,0 @@
-"""Website sales Silver domain."""

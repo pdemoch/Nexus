@@ -1,1 +1,0 @@
-"""Sales order persistence adapters."""

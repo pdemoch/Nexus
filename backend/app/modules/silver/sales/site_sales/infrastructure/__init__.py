@@ -1,1 +1,0 @@
-"""Website sales persistence adapters."""

@@ -1,16 +1,29 @@
 <!doctype html>
 <html lang="pt-BR">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Bancada local de extração e descoberta de dados do Nexus 2.0"
-    />
-    <title>Nexus 2.0 | Bancada de Dados</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Nexus · Planejamento anual</title>
+    <link rel="stylesheet" href="/style.css" />
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <aside>
+      <strong>Nexus <small>2.0</small></strong>
+      <p>Planejamento anual</p>
+      <label for="cycle">Ano do plano</label
+      ><select id="cycle"></select>
+      <nav aria-label="Etapas"></nav>
+      <small>Ambiente local · Desktop</small>
+    </aside>
+    <main>
+      <header>
+        <h1>Planejamento anual de demanda</h1>
+        <button id="refresh">Atualizar</button>
+      </header>
+      <p id="status" role="status">Carregando o ciclo…</p>
+      <div id="error" role="alert"></div>
+      <section id="work"></section>
+    </main>
+    <script type="module" src="/app.js"></script>
   </body>
 </html>
