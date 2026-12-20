@@ -1,13 +1,36 @@
+import hashlib
+import time
 from contextlib import closing, contextmanager
 from pathlib import Path
+from threading import BoundedSemaphore
 
 import psycopg2
 from catalog import plan
 from psycopg2.extras import RealDictCursor, execute_values
+from psycopg2.pool import ThreadedConnectionPool
+
+_connections = None
+_permits = BoundedSemaphore(3)
+
+
+def start_worker_pool():
+    global _connections
+    _connections = ThreadedConnectionPool(
+        3, 3, "", cursor_factory=RealDictCursor, connect_timeout=5
+    )
 
 
 @contextmanager
 def tx():
+    if _connections is not None:
+        with _permits:
+            connection = _connections.getconn()
+            try:
+                with connection, connection.cursor() as cursor:
+                    yield cursor
+            finally:
+                _connections.putconn(connection, close=bool(connection.closed))
+        return
     with (
         closing(
             psycopg2.connect("", cursor_factory=RealDictCursor, connect_timeout=5)
@@ -19,9 +42,33 @@ def tx():
 
 
 def init():
-    with tx() as c:
-        c.execute("SELECT pg_advisory_xact_lock(990012)")
-        c.execute(Path("schema.sql").read_text(encoding="utf8"))
+    ddl = Path("schema.sql").read_text(encoding="utf8")
+    version = hashlib.sha256(ddl.encode()).hexdigest()
+    for attempt in range(10):
+        try:
+            with tx() as c:
+                c.execute("SELECT pg_advisory_xact_lock(990012)")
+                c.execute(
+                    "CREATE TABLE IF NOT EXISTS nexus_schema(version text PRIMARY KEY)"
+                )
+                c.execute("SELECT 1 FROM nexus_schema WHERE version=%s", (version,))
+                if c.fetchone():
+                    return
+                c.execute("SET LOCAL lock_timeout='200ms'")
+                c.execute(ddl)
+                c.execute("INSERT INTO nexus_schema(version) VALUES (%s)", (version,))
+            return
+        except (psycopg2.errors.LockNotAvailable, psycopg2.errors.DeadlockDetected):
+            if attempt == 9:
+                raise
+            time.sleep(0.5)
+
+
+def prioritize_closings(tasks, order):
+    pending = iter(
+        sorted((p for r, p in tasks if r == 619), key=lambda p: order.get(p, -1))
+    )
+    return ((r, next(pending) if r == 619 else p) for r, p in tasks)
 
 
 def create(c, kind, first, last):
@@ -30,10 +77,17 @@ def create(c, kind, first, last):
         (kind, first, last),
     )
     run = c.fetchone()["id"]
+    tasks = plan(first, last)
+    if kind == "history":
+        c.execute("""SELECT t.period FROM partitions p JOIN tasks t ON p.task=t.id
+            WHERE t.report=619 AND t.status='done' ORDER BY t.seconds DESC""")
+        order = {r["period"]: i for i, r in enumerate(c)}
+        if order:
+            tasks = prioritize_closings(list(tasks), order)
     execute_values(
         c,
         "INSERT INTO tasks(run,report,period) VALUES %s",
-        ((run, r, p) for r, p in plan(first, last)),
+        ((run, r, p) for r, p in tasks),
         page_size=1500,
     )
     c.execute(

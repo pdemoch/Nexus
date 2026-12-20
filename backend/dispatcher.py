@@ -30,8 +30,10 @@ def rank(ready, active, samples, limit):
 
         def score(k):
             cost = counts[k] / weights[k]
-            if k == "closing" and counts[k] >= 6:
-                cost += 100
+            if k == "closing" and counts[k]:
+                # Closings consumed about 21% of worker time in the first full load.
+                target = max(1, min(6, round(limit * 6 / 27)))
+                cost = 100 + cost if counts[k] >= target else counts[k] / 100
             if k == 630 and counts[k] >= 2:
                 cost += 100
             return cost, ready[k][0][0]

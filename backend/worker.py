@@ -6,7 +6,7 @@ import os
 import random
 import signal
 import time
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from threading import Event
 from uuid import uuid4
@@ -15,7 +15,7 @@ import httpx
 import ijson
 import psycopg2
 from catalog import REPORTS, key, now, params, start
-from db import create, init, tx
+from db import create, init, start_worker_pool, tx
 
 ROOT = Path("/bronze")
 LIMIT = min(27, max(1, int(os.getenv("WORKERS", "18"))))
@@ -48,16 +48,31 @@ def tick(c, day):
     return False
 
 
-def fetch(client, report, period, tmp):
+def download(client, report, period, tmp):
+    # Delay compression until the payload exceeds the bounded memory buffer.
     sha = hashlib.sha256()
+    buffer = bytearray()
     with client.stream(
         "GET", f"/v1/reports/{report}/data", params=params(report, period)
     ) as res:
         res.raise_for_status()
-        with gzip.open(tmp, "wb", compresslevel=3) as out:
-            for block in res.iter_bytes(131072):
-                sha.update(block)
+        chunks = res.iter_bytes(32768)
+        for block in chunks:
+            sha.update(block)
+            if len(buffer) + len(block) <= 65536:
+                buffer.extend(block)
+                continue
+            with gzip.open(tmp, "wb", compresslevel=3) as out:
+                out.write(buffer)
                 out.write(block)
+                for chunk in chunks:
+                    sha.update(chunk)
+                    out.write(chunk)
+            return sha.hexdigest(), None
+    return sha.hexdigest(), buffer
+
+
+def validate(report, tmp):
     fields = set()
     count = 0
     with gzip.open(tmp, "rb") as stream:
@@ -74,7 +89,7 @@ def fetch(client, report, period, tmp):
             count += 1
     if not count and REPORTS[report][1] in ("current", "daily"):
         raise ValueError("Snapshot vazio")
-    return count, sorted(fields), sha.hexdigest()
+    return count, sorted(fields)
 
 
 def quality(old, count, fields):
@@ -107,6 +122,41 @@ def same_content(old, checksum):
         return False
 
 
+def finish(c, task, count, size, seconds, reused, warning):
+    report = task["report"]
+    c.execute(
+        "UPDATE tasks SET status='done',updated=now(),rows_count=%s,bytes=%s,seconds=%s,reused=%s,warning=%s,error=null WHERE id=%s",
+        (count, size, seconds, reused, warning, task["id"]),
+    )
+    c.execute(
+        "INSERT INTO attempts(task,report,status,seconds) VALUES(%s,%s,'ok',%s)",
+        (task["id"], report, seconds),
+    )
+
+
+def reuse_validated(task, checksum, captured, t):
+    report = task["report"]
+    period = key(report, task["period"], captured)
+    with tx() as c:
+        c.execute(
+            """SELECT path,bytes,rows_count,sha256 FROM partitions
+            WHERE report=%s AND period=%s AND sha256=%s AND captured<=%s FOR UPDATE""",
+            (report, period, checksum, captured),
+        )
+        old = c.fetchone()
+        if not same_content(old, checksum):
+            return False
+        c.execute(
+            """UPDATE partitions SET task=%s,captured=%s
+            WHERE report=%s AND period=%s""",
+            (task["id"], captured, report, period),
+        )
+        finish(
+            c, task, old["rows_count"], old["bytes"], time.monotonic() - t, True, None
+        )
+        return True
+
+
 def publish(task, path, count, captured, seconds, fields, checksum=None):
     checksum = checksum or digest(path)
     report = task["report"]
@@ -131,14 +181,7 @@ def publish(task, path, count, captured, seconds, fields, checksum=None):
             task=excluded.task,path=excluded.path,rows_count=excluded.rows_count,bytes=excluded.bytes,captured=excluded.captured,fields=excluded.fields,sha256=excluded.sha256""",
             (report, period, task["id"], rel, count, size, captured, fields, checksum),
         )
-        c.execute(
-            "UPDATE tasks SET status='done',updated=now(),rows_count=%s,bytes=%s,seconds=%s,reused=%s,warning=%s,error=null WHERE id=%s",
-            (count, size, seconds, reused, warning, task["id"]),
-        )
-        c.execute(
-            "INSERT INTO attempts(task,report,status,seconds) VALUES(%s,%s,'ok',%s)",
-            (task["id"], report, seconds),
-        )
+        finish(c, task, count, size, seconds, reused, warning)
     if old:
         try:
             (path if reused else ROOT / old["path"]).unlink(missing_ok=True)
@@ -191,8 +234,14 @@ def execute(client, task):
     t = time.monotonic()
     tmp = ROOT / (uuid4().hex + ".partial")
     try:
-        count, fields, checksum = fetch(client, task["report"], task["period"], tmp)
+        checksum, buffer = download(client, task["report"], task["period"], tmp)
         captured = now()
+        if reuse_validated(task, checksum, captured, t):
+            return
+        if buffer is not None:
+            with gzip.open(tmp, "wb", compresslevel=3) as out:
+                out.write(buffer)
+        count, fields = validate(task["report"], tmp)
         directory = (
             ROOT / str(task["report"]) / key(task["report"], task["period"], captured)
         )
@@ -251,6 +300,7 @@ def tune(c):
 
 def serve():
     init()
+    start_worker_pool()
     guard = psycopg2.connect("")
     guard.autocommit = True
     lock = guard.cursor()
@@ -277,6 +327,11 @@ def serve():
         httpx.Client(
             base_url=base,
             headers={"Authorization": os.environ["GOBI_TOKEN"]},
+            limits=httpx.Limits(
+                max_connections=LIMIT,
+                max_keepalive_connections=LIMIT,
+                keepalive_expiry=30,
+            ),
             timeout=httpx.Timeout(900, connect=15),
         ) as client,
         ThreadPoolExecutor(LIMIT) as pool,
@@ -301,9 +356,20 @@ def serve():
                 free = [i for i in range(1, LIMIT + 1) if i not in active][
                     : capacity - len(active)
                 ]
-                for task in claim(free):
+                try:
+                    claimed = claim(free)
+                except (
+                    psycopg2.errors.DeadlockDetected,
+                    psycopg2.errors.SerializationFailure,
+                ):
+                    STOP.wait(0.25)
+                    continue
+                for task in claimed:
                     active[task["worker"]] = pool.submit(execute, client, task)
-            STOP.wait(0.25 if running else 1)
+            if running and active:
+                wait(list(active.values()), timeout=0.4, return_when=FIRST_COMPLETED)
+            else:
+                STOP.wait(0.25 if running else 1)
 
 
 if __name__ == "__main__":
