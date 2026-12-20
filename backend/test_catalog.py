@@ -10,25 +10,32 @@ class Contracts(unittest.TestCase):
             last = date.fromordinal(BEGIN.toordinal() + length - 1)
             tasks = list(plan(BEGIN, last))
             self.assertEqual(len(tasks), len(set(tasks)))
-            self.assertEqual(len({r for r, _ in tasks[:17]}), 17)
+            self.assertEqual({r for r, _ in tasks[:17]}, {r for r, _ in tasks})
             self.assertEqual(sum(r == 150 for r, _ in tasks), length)
         self.assertEqual(
-            [p for r, p in list(plan(BEGIN, date(2021, 1, 9)))[:35] if r == 150],
+            [p for r, p in list(plan(BEGIN, date(2021, 1, 9)))[:32] if r == 150],
             ["2021-01-01", "2021-01-04", "2021-01-09"],
         )
 
     def test_history(self):
         tasks = list(plan(BEGIN, date(2026, 12, 19)))
-        self.assertEqual(len(tasks), 19690)
-        self.assertEqual(len(set(tasks)), 19690)
+        self.assertEqual(len(tasks), 17582)
+        self.assertEqual(len(set(tasks)), 17582)
         for r, d in tasks:
             if r == 630:
                 self.assertTrue(d.endswith("-01"))
                 self.assertEqual(params(r, d)["end_date"], d)
 
+    def test_closing(self):
+        dates = [p for r, p in plan(date(2024, 1, 1), date(2024, 3, 30)) if r == 619]
+        self.assertEqual(dates, ["2024-02-29", "2024-01-31"])
+        for d in dates:
+            self.assertEqual(params(619, d)["start_date"], d)
+            self.assertEqual(params(619, d)["end_date"], d)
+
     def test_refresh(self):
         today = date(2026, 12, 19)
-        self.assertEqual(len(list(plan(start(today), today))), 1001)
+        self.assertEqual(len(list(plan(start(today), today))), 894)
         self.assertEqual(start(date(2027, 1, 1)), date(2026, 10, 1))
 
     def test_snapshots(self):

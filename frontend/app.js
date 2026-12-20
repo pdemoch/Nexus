@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s)
 const fmt=n=>n.toLocaleString('pt-BR')
 const date=s=>s.split('-').reverse().join('/')
 const time=s=>new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
-const kinds={day:'Por dia',month:'Por mês',daily:'Última do dia',current:'Somente atual'}
+const kinds={closing:'Fim do mês',day:'Por dia',month:'Por mês',daily:'Última do dia',current:'Somente atual'}
 let data,loading=false
 function filter(){
   const term=$('input').value.trim().toLowerCase()
@@ -14,7 +14,11 @@ function filter(){
   $('#empty').hidden=!!count
 }
 $('input').oninput=filter
-function draw({reports,control:c,run:r}){
+function draw({reports,control:c,run:r,workers=[],eta}){
+  $('#estimate').textContent=!c.enabled||!c.alive||!r||r.ended?'':eta>0?'Previsão de término às '+time(new Date(Date.now()+eta*1000))+' · Brasília · estimativa baseada nas durações por relatório':'Calculando previsão…'
+  $('#workers').innerHTML=workers.map(w=>'<div><b>'+String(w.worker).padStart(2,'0')+'</b> Relatório '+w.report+' · '+(w.period==='snapshot'?'Snapshot':date(w.period))+'<br>'+Math.floor(w.elapsed/60)+' min '+w.elapsed%60+' s</div>').join('')||'Nenhum worker ativo.'
+  $('#alerts').textContent=reports.filter(x=>x.warning||x.error).map(x=>x.id+' · '+[x.warning,x.error].filter(Boolean).join(' · ')).join(' | ')
+
   const sum=k=>reports.reduce((v,x)=>v+(x[k]||0),0)
   const done=sum('done'),total=sum('total')
   $('#notice').textContent=!c.alive?'Coordenador sem sinal':!c.enabled?(r?'Pausado. Tarefas em andamento podem terminar.':'Pronto para iniciar'):new Date(c.cooldown)>new Date()?'Aguardando limite da Gobi':r?.ended?'Ciclo encerrado':'Extração em andamento'

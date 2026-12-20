@@ -27,7 +27,14 @@ CREATE TABLE IF NOT EXISTS partitions (
  rows_count bigint NOT NULL,bytes bigint NOT NULL, captured timestamptz NOT NULL,
  PRIMARY KEY(report,period)
 );
+ALTER TABLE partitions ADD COLUMN IF NOT EXISTS fields text[];
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS warning text;
+
 CREATE TABLE IF NOT EXISTS attempts (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, task bigint REFERENCES tasks, report int,
  status text, seconds real, finished timestamptz DEFAULT now()
 );
+
+CREATE INDEX IF NOT EXISTS recent_attempts ON attempts(finished);
+UPDATE tasks SET status='skipped' WHERE report=619 AND status IN ('done','waiting')
+AND coalesce(rows_count,0)=0 AND CASE WHEN report=619 THEN extract(day from period::date+1)<>1 ELSE false END;

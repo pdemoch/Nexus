@@ -55,6 +55,7 @@ def fetch(client, report, period, tmp):
         with gzip.open(tmp, "wb", compresslevel=3) as out:
             for block in res.iter_bytes(131072):
                 out.write(block)
+    fields = set()
     count = 0
     with gzip.open(tmp, "rb") as stream:
         prefix = stream.read(1)
@@ -66,34 +67,49 @@ def fetch(client, report, period, tmp):
         for row in ijson.items(stream, "item"):
             if not isinstance(row, dict):
                 raise ValueError("Linha inválida")  # noqa: TRY004 - invalid payload
+            fields.update(row)
             count += 1
     if not count and REPORTS[report][1] in ("current", "daily"):
         raise ValueError("Snapshot vazio")
-    return count
+    return count, sorted(fields)
 
 
-def publish(task, path, count, captured, seconds):
+def quality(old, count, fields):
+    if not old:
+        return None
+    if old["rows_count"] and not count:
+        raise ValueError("Vazio bloqueado")
+    warnings = []
+    if count < old["rows_count"] * 0.5:
+        warnings.append("Queda superior a 50%")
+    if old["fields"] and fields != old["fields"]:
+        warnings.append("Colunas alteradas")
+    return " · ".join(warnings) or None
+
+
+def publish(task, path, count, captured, seconds, fields):
     report = task["report"]
     period = key(report, task["period"], captured)
     size = path.stat().st_size
     rel = str(path.relative_to(ROOT))
     with tx() as c:
         c.execute(
-            "SELECT path,captured FROM partitions WHERE report=%s AND period=%s FOR UPDATE",
+            "SELECT path,captured,rows_count,fields FROM partitions WHERE report=%s AND period=%s FOR UPDATE",
             (report, period),
         )
         old = c.fetchone()
+        warning = quality(old, count, fields)
         if old and old["captured"] > captured:
             raise ValueError("Captura obsoleta")
         c.execute(
-            """INSERT INTO partitions(report,period,task,path,rows_count,bytes,captured)
-            VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(report,period) DO UPDATE SET
-            task=excluded.task,path=excluded.path,rows_count=excluded.rows_count,bytes=excluded.bytes,captured=excluded.captured""",
-            (report, period, task["id"], rel, count, size, captured),
+            """INSERT INTO partitions(report,period,task,path,rows_count,bytes,captured,fields)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(report,period) DO UPDATE SET
+            task=excluded.task,path=excluded.path,rows_count=excluded.rows_count,bytes=excluded.bytes,captured=excluded.captured,fields=excluded.fields""",
+            (report, period, task["id"], rel, count, size, captured, fields),
         )
         c.execute(
-            "UPDATE tasks SET status='done',updated=now(),rows_count=%s,bytes=%s,seconds=%s,error=null WHERE id=%s",
-            (count, size, seconds, task["id"]),
+            "UPDATE tasks SET status='done',updated=now(),rows_count=%s,bytes=%s,seconds=%s,warning=%s,error=null WHERE id=%s",
+            (count, size, seconds, warning, task["id"]),
         )
         c.execute(
             "INSERT INTO attempts(task,report,status,seconds) VALUES(%s,%s,'ok',%s)",
@@ -116,6 +132,7 @@ def failure(task, exc, elapsed):
             delay = max(delay, int(wait))
     elif type(exc) is ValueError and str(exc) in (
         "Snapshot vazio",
+        "Vazio bloqueado",
         "Formato inválido",
         "Linha inválida",
         "Captura obsoleta",
@@ -150,7 +167,7 @@ def execute(client, task):
     t = time.monotonic()
     tmp = ROOT / (uuid4().hex + ".partial")
     try:
-        count = fetch(client, task["report"], task["period"], tmp)
+        count, fields = fetch(client, task["report"], task["period"], tmp)
         captured = now()
         directory = (
             ROOT / str(task["report"]) / key(task["report"], task["period"], captured)
@@ -158,7 +175,11 @@ def execute(client, task):
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / (uuid4().hex + ".json.gz")
         tmp.replace(path)
-        publish(task, path, count, captured, time.monotonic() - t)
+        try:
+            publish(task, path, count, captured, time.monotonic() - t, fields)
+        except ValueError:
+            path.unlink(missing_ok=True)
+            raise
     except Exception as exc:  # noqa: BLE001 - isolate each remote task
         failure(task, exc, time.monotonic() - t)
     finally:
@@ -184,6 +205,26 @@ def claim(slots):
         return tasks
 
 
+def tune(c):
+    c.execute(
+        """WITH recent AS (
+        SELECT a.status,a.seconds,a.finished FROM attempts a
+        WHERE finished>now()-interval '3 minutes' AND report IN (150,589,590,592,595,596,617,629)
+    ), sample AS (
+        SELECT count(*) filter(where finished>now()-interval '1 minute') n,
+        count(*) filter(where finished>now()-interval '1 minute' and status!='ok') errors,
+        percentile_cont(.5) within group(order by seconds) filter(where finished>now()-interval '1 minute') cur,
+        percentile_cont(.5) within group(order by seconds) filter(where finished<=now()-interval '1 minute') prev
+        FROM recent)
+        UPDATE control SET slots=CASE
+        WHEN cooldown>now()-interval '60 seconds' THEN slots
+        WHEN n>=15 AND (errors>=n*.05 OR cur>prev*1.5) THEN greatest(1,slots-3)
+        WHEN errors=0 AND (cur IS NULL OR prev IS NULL OR cur<=prev*1.15) THEN least(%s,slots+2)
+        ELSE slots END FROM sample""",
+        (LIMIT,),
+    )
+
+
 def serve():
     init()
     guard = psycopg2.connect("")
@@ -207,6 +248,7 @@ def serve():
         raise RuntimeError("Confira a URL da Gobi.")
     active = {}
     checkpoint = 0
+    tuning = 0
     with (
         httpx.Client(
             base_url=base,
@@ -225,8 +267,10 @@ def serve():
                 lock.execute("SELECT 1")
                 with tx() as c:
                     running = tick(c, now().date())
-                    c.execute("""UPDATE control SET slots=CASE WHEN cooldown<now()-interval '60 seconds'
-                        THEN least(27,slots+1) ELSE slots END RETURNING slots""")
+                    if running and stamp >= tuning:
+                        tune(c)
+                        tuning = stamp + 60
+                    c.execute("select slots from control")
                     capacity = min(LIMIT, c.fetchone()["slots"])
                 checkpoint = stamp + 2
             if running and len(active) < capacity:

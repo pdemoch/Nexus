@@ -19,7 +19,7 @@ def status():
         c.execute(
             """SELECT report,count(*) total,count(*) FILTER(WHERE status='done') done,
           count(*) FILTER(WHERE status='running') busy,count(*) FILTER(WHERE status='failed') failed,
-          max(error) error FROM tasks WHERE run=%s GROUP BY report""",
+          max(error) error,max(warning) warning FROM tasks WHERE run=%s AND status!='skipped' GROUP BY report""",
             (run and run["id"],),
         )
         stats = {r["report"]: r for r in c}
@@ -30,7 +30,34 @@ def status():
             {"id": i, "name": n, "kind": k, **stats.get(i, {}), **storage.get(i, {})}
             for i, (n, k) in REPORTS.items()
         ]
-        return {"control": control, "run": run, "reports": reports}
+        rid = run and run["id"]
+        c.execute(
+            """SELECT worker,report,period,extract(epoch from now()-started)::int elapsed
+          FROM tasks WHERE run=%s AND status='running' ORDER BY worker""",
+            (rid,),
+        )
+        workers = c.fetchall()
+        c.execute(
+            """WITH rates AS (
+            SELECT report,avg(seconds) duration FROM tasks WHERE run IN
+              (SELECT id FROM runs ORDER BY id DESC LIMIT 3)
+              AND status='done' GROUP BY report
+          ), remaining AS (
+            SELECT t.report, duration, greatest(0,duration-CASE WHEN status='running'
+            THEN extract(epoch from now()-started) ELSE 0 END) cost
+            FROM tasks t LEFT JOIN rates USING(report) WHERE run=%s AND status IN ('running','waiting')
+          ) SELECT CASE WHEN count(duration)=count(*) THEN greatest(sum(cost)/%s,max(cost),
+          sum(cost) filter(where report=619)/6,sum(cost) filter(where report=630)/2)::int END eta
+          FROM remaining""",
+            (rid, control["slots"]),
+        )
+        return {
+            "control": control,
+            "run": run,
+            "reports": reports,
+            "workers": workers,
+            "eta": c.fetchone()["eta"],
+        }
 
 
 @app.get("/metrics", response_class=PlainTextResponse)

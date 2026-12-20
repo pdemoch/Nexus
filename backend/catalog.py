@@ -11,7 +11,7 @@ REPORTS = {
     595: ("Notas de saída", "day"),
     596: ("Contas a receber", "day"),
     617: ("Movimentos de estoque", "day"),
-    619: ("Saldos de estoque", "day"),
+    619: ("Saldos de estoque", "closing"),
     629: ("Vendas do site", "day"),
     630: ("Meta de venda mensal", "month"),
     152: ("Produtos", "current"),
@@ -38,14 +38,21 @@ def plan(first, last):
         if kind in ("current", "daily"):
             yield report, "snapshot"
     months = []
+    closes = []
     month = first.replace(day=1)
     while month <= last:
         months.append(month)
         month = (month + timedelta(days=32)).replace(day=1)
+    for m in months:
+        end = (m + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        if first <= end <= last:
+            closes.append(end)
     days = (last - first).days + 1
     width = (days + 2) // 3
     daily = [r for r, (_, kind) in REPORTS.items() if kind == "day"]
     for step in range(width):
+        if closes:
+            yield 619, closes.pop().isoformat()
         if months:
             yield 630, months.pop().isoformat()
         offsets = [step]
@@ -63,7 +70,7 @@ def plan(first, last):
 
 def params(report, period):
     p = {"streaming": "true", "format": "json"}
-    if REPORTS[report][1] in ("day", "month"):
+    if REPORTS[report][1] in ("day", "month", "closing"):
         p.update(start_date=period, end_date=period)
     return p
 
