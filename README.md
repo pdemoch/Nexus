@@ -30,3 +30,6 @@ New-Item -ItemType Directory -Force data/auditoria
 docker compose build api
 docker run --rm --network none --memory 1400m -v nexus_silver:/silver:ro -v "${PWD}\backend:/srv:ro" -v "${PWD}\data\auditoria:/out" nexus-api:local python -u finance_audit.py
 ```
+
+## Gold financeira
+Abra [Financeiro](http://localhost:5174/#financeiro) para consultar a prévia de PMR e PMP. A imagem da API é compartilhada pelo serviço gold. Para atualizar uma instalação existente, execute `docker compose build api` e `docker compose up -d --no-deps --no-build api gold`. Após a publicação, execute `docker compose exec -T api python check_finance.py` para conferir a ponderação e o detalhamento. O volume nexus_gold é local e contém dados financeiros restritos.

@@ -1,4 +1,5 @@
 import explorer
+import finance_api
 from catalog import BEGIN, REPORTS, now
 from db import create, init, tx
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -6,6 +7,7 @@ from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI()
+app.include_router(finance_api.router, dependencies=[Depends(explorer.local)])
 app.include_router(explorer.router, dependencies=[Depends(explorer.local)])
 init()
 

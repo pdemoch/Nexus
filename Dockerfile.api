@@ -3,4 +3,5 @@ WORKDIR /srv
 COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt duckdb==1.4.3 XlsxWriter==3.2.5
 COPY backend/ .
+RUN mkdir /gold && chown 10001 /gold
 USER 10001

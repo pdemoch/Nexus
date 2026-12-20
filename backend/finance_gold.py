@@ -1,0 +1,86 @@
+"""Gold financeira local. Uma linha por movimento, sem atribuição por rateio."""
+
+import json
+import time
+from pathlib import Path
+
+import duckdb
+from finance_audit import SOURCES, inventory, policy_views, prepare
+
+DEST = Path("/gold/financeiro.parquet")
+CAT = Path("/silver/nexus.duckdb")
+
+
+def inputs():
+    return {**inventory(), CAT: CAT.stat().st_mtime_ns}
+
+
+def build():
+    state = json.loads(Path("/silver/reports.json").read_text())
+    if any(str(r) not in state or state[str(r)]["errors"] for r in SOURCES):
+        raise ValueError("Silver incompleta")
+    before = inputs()
+    tmp = DEST.with_suffix(".partial")
+    with duckdb.connect(
+        config={"threads": 1, "memory_limit": "850MB", "temp_directory": "/tmp/finance"}
+    ) as db:
+        for r in SOURCES:
+            db.execute(
+                f"create view s{r} as select * from read_parquet('/silver/{r}/*.parquet')"
+            )
+        db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
+        prepare(db)
+        policy_views(db)
+        db.execute("""
+        create temp table base as
+        select a.rid,a.e5_data dia,a.e5_valor valor,a.e5_tipodoc tipo,a.e5_motbx motivo,
+        a.e5_numero documento,a.e5_filial filial,a.e5_prefixo serie,a.e5_tipo especie,
+        a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,
+        case when a.classe='Somente receber' then 'PMR' when a.classe='Somente pagar' then 'PMP' end rota,
+        case when rota='PMR' then a.e5_cliente else a.e5_clifor end codigo,
+        case when rota='PMR' then c.a1_nome else f.a2_nome end nome,
+        case when rota='PMR' then r.issued else p.issued end emissao,
+        case when rota='PMR' then r.opened else p.opened end titulo,
+        case when rota='PMR' then r.actual_due else p.actual_due end vencimento,
+        case when rota is not null then to_json([rota,filial,serie,doc(documento),especie,coalesce(parcela,''),codigo,loja]) end chave
+        from financial_review a join receber r using(rid) join pagar p using(rid)
+        left join cad.clientes c on a.e5_cliente=c.a1_cod and a.e5_loja=c.a1_loja
+        left join cad.fornecedores f on a.e5_clifor=f.a2_cod and a.e5_loja=f.a2_loja
+        """)
+        db.execute(f"""
+        copy (
+          with risco as (
+            select distinct chave from base where tipo in ('ES','E2','V2') and chave is not null
+          )
+          select b.*,dia-emissao dias,
+            case when tratamento not in ('Candidato PMR','Candidato PMP') then tratamento
+                 when risco.chave is not null then 'Revisar estorno ou carteira descontada'
+                 when emissao is null or dia<emissao then 'Revisar emissão'
+                 else 'Incluído' end situacao
+          from base b left join risco on b.chave=risco.chave
+        ) to '{tmp}' (format parquet,compression zstd)
+        """)
+        expected = db.sql("select count(*),sum(e5_valor) from m").fetchone()
+        check = db.execute(
+            """select count(*),sum(valor),count(distinct rid),
+          countif(situacao='Incluído' and (tipo not in ('VL','BL') or motivo='CMP'
+          or dias is null or dias<0 or valor<=0 or rota is null))
+          from read_parquet(?)""",
+            [str(tmp)],
+        ).fetchone()
+        if check != (*expected, expected[0], 0) or inputs() != before:
+            raise ValueError("Reconciliação pendente ou Silver em atualização")
+    tmp.replace(DEST)
+    print("Gold conciliada", check[0], flush=True)
+    return before
+
+
+if __name__ == "__main__":
+    last = None
+    while True:
+        try:
+            if inputs() != last or not DEST.exists():
+                last = build()
+        except (ValueError, OSError, duckdb.Error, KeyError) as exc:
+            print("Gold aguardando publicação", type(exc).__name__, flush=True)
+        time.sleep(300)

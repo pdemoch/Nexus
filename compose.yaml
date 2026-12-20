@@ -67,6 +67,16 @@ services:
   dispatcher:
     <<: *runtime
     command: python -u dispatcher.py
+  gold:
+    image: nexus-api:local
+    restart: unless-stopped
+    network_mode: none
+    mem_limit: 1400m
+    cpus: 1
+    volumes:
+      - silver:/silver:ro
+      - gold:/gold
+    command: python -u finance_gold.py
   api:
     <<: *runtime
     image: nexus-api:local
@@ -76,6 +86,7 @@ services:
     ports: ["127.0.0.1:5174:8000"]
     volumes:
       - ./frontend:/srv/frontend:ro
+      - gold:/gold:ro
       - silver:/silver:ro
       - bronze:/bronze:ro
       - ./data/auditoria:/audit:ro
@@ -99,6 +110,7 @@ services:
       - ./monitor/panels:/dashboards:ro
       - grafana:/var/lib/grafana
 volumes:
+  gold:
   silver:
   metadata:
   bronze:

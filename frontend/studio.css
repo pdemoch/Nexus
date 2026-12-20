@@ -120,3 +120,13 @@ section{animation:enter .3s ease-out}
 #explorar .range{border:none;padding:14px 0 0}
 #explorar .sources{justify-content:flex-start}
 #explorar .sources label:first-child{flex:0 1 360px}
+
+#finFilter{align-items:end}
+#finFilter label{min-width:0}
+#finTerm{width:260px}
+.finHero{display:flex;gap:clamp(26px,6vw,110px);align-items:center;flex-wrap:wrap;padding:42px 0 22px;margin:24px 0;border-block:1px solid var(--line);background:linear-gradient(110deg,#10303880,transparent 65%)}
+.finHero>div:first-child{padding-left:20px}
+.finHero strong,.finHero b{display:block;font:650 clamp(23px,2vw,36px) Oxanium}
+.finHero strong{font-size:clamp(36px,4vw,66px);color:var(--mint)}
+#titleDialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(96vw,1150px);padding:28px}
+#titleDialog::backdrop{background:#020917cc}

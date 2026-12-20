@@ -11,7 +11,7 @@ function cell(value,field){
 }
 const table=(head,rows,label)=>'<div class="scroll" role="region" tabindex="0" aria-label="'+label+'"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 const jump=(id,layer,text)=>'<button class="link" data-open="'+id+'" data-layer="'+layer+'">'+text+' ↗</button>'
-const pages={inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Qualidade'}
+const pages={financeiro:'Financeiro',inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Qualidade'}
 let data,route,serial=0,page=0,sort=-1,desc=false,fieldMode=false,compare=false,selected=150
 async function api(path,body){
   const res=await fetch('/api/engineering/'+path,{method:body?'POST':'GET',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:body?JSON.stringify(body):null,cache:'no-store',signal:AbortSignal.timeout(180000)})
@@ -39,7 +39,7 @@ function home(){
  '<div class="totals"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>linhas de origem · '+bytes(size)+'</p></div><div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>linhas publicadas · '+bytes(data.silverBytes)+'</p></div></div>'+
  (bronze||active?'<svg aria-hidden="true" viewBox="0 -45 1000 350" preserveAspectRatio="none"><defs><linearGradient id="riverColor"><stop stop-color="#ffae76"/><stop offset=".32" stop-color="#f2a5ff"/><stop offset=".64" stop-color="#77aaff"/><stop offset="1" stop-color="#61ffe1"/></linearGradient></defs>'+paths+'</svg>':'<p>Sem dados na Bronze.</p>')+
  '<div class="line"><label>Destacar fluxo <select id="stream"><option value="">Todas as fontes</option>'+sources.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')+'</select></label><span id="streamInfo" role="status"></span></div><p id="streamActivity"></p></article>'+
- '<div class="macro"><a href="#qualidade"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#qualidade"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a><div><strong>Gold</strong>Planejada</div></div>'
+ '<div class="macro"><a href="#qualidade"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#qualidade"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a><a href="#financeiro"><strong>Gold</strong>Financeiro · prévia ↗</a></div>'
  const highlight=()=>{
    const id=$('#stream').value
    const r=sources.find(s=>String(s.id)===id)
@@ -352,9 +352,10 @@ function show(){
  route=Object.hasOwn(pages,key)?key:'inicio'
  $('#notice').textContent=''
  for(const name of Object.keys(pages))$('#'+name).hidden=name!==route
- all('#steps a').forEach(a=>a.hash==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
+ all('#steps a,.finNav').forEach(a=>a.hash==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
  $('h1').textContent=pages[route]
  document.title='Nexus · '+pages[route]
+ if(route==='financeiro')finance()
  if(route==='inicio')home()
  if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
  if(route==='mapa')map()
@@ -370,5 +371,60 @@ async function load(){
  }catch{error()}finally{$('#reload').disabled=false}
 }
 $('#reload').onclick=()=>route==='explorar'&&interval?records():load()
+const money=n=>n==null?'—':Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
+const brDate=d=>d?d.split('-').reverse().join('/'):'—'
+const days=n=>n==null?'—':fmt(+Number(n).toFixed(2))+' dias'
+let party=null,finPage=0
+async function finance(){
+ const token=++serial,kind=$('#indicator').value
+ const out=$('#finResults')
+ out.innerHTML='<p role="status">Consultando a Gold…</p>'
+ try{
+   const result=await api('finance',{route:kind,month:$('#month').value||null,page:finPage,search:$('#finTerm').value.trim(),code:party?.codigo,store:party?.loja})
+   if(token!==serial)return
+   $('#month').value=result.month
+   const {summary:s,items,reasons}=result
+   const label=kind==='PMR'?'Clientes':'Fornecedores'
+   const rows=items.map((r,i)=>{
+     const button=text=>'<button class="link" data-fin="'+i+'">'+esc(text)+' ↗</button>'
+     return party?[button(r.documento+' / '+(r.parcela||'Única')),brDate(r.emissao),brDate(r.dia),esc(r.tipo),money(r.valor),r.situacao==='Incluído'?days(r.dias):'—',esc(r.situacao)]:
+     [button(r.nome||r.codigo),esc(r.codigo),esc(r.loja),fmt(r.movimentos),money(r.total),days(r.prazo)]
+   })
+   const columns=party?['Documento / parcela','Emissão NF','Movimento','Tipo','Valor registrado','Prazo','Tratamento']:[label,'Código','Loja','Baixas incluídas','Valor incluído',kind]
+   out.innerHTML='<div class="finHero"><div><small>'+kind+' · prévia</small><strong>'+days(s.prazo)+'</strong></div><div><p>Valor incluído</p><b>'+money(s.total)+'</b></div><div><p>Baixas incluídas</p><b>'+fmt(s.movimentos)+'</b></div></div>'+
+    '<p>Da emissão da nota ao movimento de caixa, em dias corridos, ponderados pelo valor. '+(kind==='PMP'?'Somente PA, ME, MP, EM e PP. Notas mistas aguardam identificação dos itens pagos.':'Recebimentos sem nota ficam fora da média.')+'</p>'+
+    '<details><summary>Conferir inclusão e exclusões · '+when(result.updated*1000)+'</summary><p>Somente vínculos com título único nesta rota. Compensações, estornos e movimentos sem caixa ficam fora. Títulos com possível estorno ou carteira descontada aguardam confirmação.</p>'+table(['Tratamento','Movimentos'],reasons.map(r=>[esc(r.situacao),fmt(r.n)]),'Regras do período')+'</details>'+
+    (party?'<button class="link" id="backParty">← '+label+'</button><h2>'+esc(party.nome||party.codigo)+' · Loja '+esc(party.loja)+'</h2>':'')+
+    (items.length?table(columns,rows,label):'<p role="status">Nenhum movimento encontrado.</p>')+
+    '<div class="line"><button id="finPrev">← Anterior</button><span>Página '+(finPage+1)+'</span><button id="finNext">Próxima →</button></div>'
+   if(party)$('#backParty').onclick=()=>{party=null;finPage=0;finance()}
+   $('#finPrev').disabled=!finPage
+   $('#finNext').disabled=!result.more
+   $('#finPrev').onclick=()=>{finPage--;finance()}
+   $('#finNext').onclick=()=>{finPage++;finance()}
+   all('[data-fin]').forEach(b=>b.onclick=()=>{
+     const r=items[Number(b.dataset.fin)]
+     if(!party){party=r;finPage=0;finance()}
+     else historyTitle(r.chave,kind)
+   })
+ }catch{if(token===serial)out.innerHTML='<p role="alert">Gold indisponível. Tente atualizar em instantes.</p>'}
+}
+async function historyTitle(key,kind){
+ const dialog=$('#titleDialog'),body=$('#titleHistory')
+ dialog.dataset.selected=key
+ dialog.showModal()
+ body.textContent='Buscando histórico…'
+ try{
+   const {history:h}=await api('finance',{route:kind,key})
+   if(dialog.dataset.selected!==key)return
+   const r=h[0]
+   body.innerHTML='<h3>'+esc(r.filial)+' · '+esc(r.serie)+' / '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</h3><p>Emissão da NF '+brDate(r.emissao)+' · Título '+brDate(r.titulo)+' · Vencimento '+brDate(r.vencimento)+'</p><p>Histórico completo do título. A média mensal usa somente os movimentos incluídos no mês selecionado.</p>'+
+     table(['Data','Seq.','Tipo','Motivo','Valor registrado','Dias','Tratamento'],h.map(x=>[brDate(x.dia),esc(x.sequencia),esc(x.tipo),esc(x.motivo),money(x.valor),x.situacao==='Incluído'?fmt(x.dias):'—',esc(x.situacao)]),'Baixas do título')
+ }catch{body.textContent='Histórico indisponível.'}
+}
+$('#finFilter').onsubmit=e=>{e.preventDefault();party=null;finPage=0;finance()}
+$('#indicator').onchange=()=>{party=null;finPage=0;$('#finTerm').value='';finance()}
+$('#month').onchange=()=>{party=null;finPage=0;finance()}
+
 window.onhashchange=show
 load()

@@ -25,4 +25,11 @@
 <p>Quanto maior o halo, mais linhas na Silver. Selecione um nó para ver o total e a participação. Arraste o mapa ou use as setas com o mapa em foco.</p>
 <div id="canvas" tabindex="0" role="region" aria-label="Mapa navegável"><div id="scene"></div></div><div id="inspect" aria-live="polite"></div><div id="edges"></div></section>
 <section id="qualidade" hidden aria-label="Qualidade"><div id="checks"></div><div id="validation"></div></section>
-</main></body></html>
+<section id="financeiro" hidden aria-label="Painel financeiro">
+<form id="finFilter" class="actions">
+<label>Indicador<select id="indicator"><option value="PMR">PMR · Recebimentos</option><option value="PMP">PMP · Pagamentos</option></select></label>
+<label>Mês de liquidação<input type="month" id="month"></label>
+<label>Buscar<input type="search" id="finTerm" maxlength="100" placeholder="Nome, código ou documento"></label><button>Pesquisar</button></form>
+<div id="finResults"></div>
+<dialog id="titleDialog" aria-labelledby="titleHeading"><div class="line"><h2 id="titleHeading">Movimentos do título</h2><form method="dialog"><button>Fechar</button></form></div><div id="titleHistory"></div></dialog>
+</section></main></body></html>

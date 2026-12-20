@@ -111,7 +111,7 @@ def policy_views(db):
           when coalesce(e5_tipodoc,'') not in ('VL','BL') then 'Revisar tipo'
           when e5_valor is null or e5_valor<=0 or e5_data is null then 'Revisar data ou valor'
           when classe='Somente receber' then
-            case when r.issued is null then 'Receber sem emissão de NF'
+            case when r.issued is null then 'Excluído do PMR sem emissão de NF'
                  when e5_data<r.issued then 'Receber antecipado'
                  else 'Candidato PMR' end
           when classe='Somente pagar' then
@@ -292,7 +292,7 @@ def export(db, path):
                 "Estornos candidatos agrupa chaves com ES ou E2. A contagem de VL e outros não comprova cancelamento.",
                 "Pares candidatos agrupa CMP por data, filial, contraparte, loja e valor. Coincidência não comprova pareamento.",
                 "Aba PMP operacional inclui candidatos antes de estornos, compensações e regras de caixa.",
-                "Critérios preserva CP e motivo CMP apenas no detalhe do PMR. ES e E2 ficam fora dos indicadores.",
+                "Critérios preserva CP e motivo CMP apenas no detalhe de PMR e PMP. ES e E2 ficam fora dos indicadores.",
                 "Itens de notas mistas lista só itens operacionais do 589, sem multiplicar por baixas nem ratear.",
                 "Baixas de notas mistas traz o valor do movimento completo. Não somar como custo operacional.",
                 "Mensal usa a data do movimento. Os prazos médios dependem da validação das regras de caixa.",

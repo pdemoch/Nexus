@@ -17,3 +17,5 @@ Validação da visão geral no Edge em 20/12/2026. Seletor do 619 com 5.437.125 
 Em Extrações, usar Intervalo → De / Até → Aplicar. No Explorador, manter De e Até visíveis nas fontes temporais. Último mês restaura o período padrão. No Explorador, separar seleção da fonte e pesquisa. Campos e comparação ficam em Análise. Edge e axe sem violações nas telas testadas, incluindo filtros aplicados, largura estreita, vazio, erro e movimento reduzido. Impeccable sem achados.
 
 Decimais da Silver no Explorador usam vírgula sem notação científica e mantêm todas as casas significativas. Zero aparece como 0, ausências como traço. Códigos textuais conservam zeros iniciais. Em 20/12/2026, Edge e axe sem violações detectadas na consulta do 624. Impeccable sem achados. A planilha de 19 e 20/12 preservou os 5.114 empenhos numéricos.
+
+Financeiro apresenta uma prévia mensal de PMR e PMP, com navegação por contraparte até o histórico do título. Mostrar as exclusões e separar o valor registrado do peso no indicador. Edge, teclado, Escape, redução de movimento, vazio, erro e janela estreita testados. Axe e Impeccable sem ocorrências nas verificações efetuadas.
