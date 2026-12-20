@@ -17,5 +17,12 @@ A cada minuto de execução, comparar a mediana dos oito diários com os dois mi
 Comparar por partição. Vazio sobre dados existentes gera erro e preserva o arquivo anterior. Queda superior a 50% ou mudança no conjunto de colunas gera aviso e permite gravação. Colunas são registradas a partir desta versão. O aviso da execução aparece agregado por relatório.
 O painel detalha worker, relatório, período e duração. Previsão aproximada com médias das últimas três execuções, tempo em curso e concorrência por grupo. Não prevê pausas, falhas ou mudanças de capacidade.
 
+## Auditoria de extrações
+O serviço audit lê metadados e o volume Bronze somente para leitura. Após cada ciclo encerrado, compara o plano com a fila, sucessos, tentativas, partições, tamanho e presença dos arquivos. Distingue reconsulta, nova chave diária e substituição da mesma chave. Exclui tarefas skipped do plano e mantém as respectivas partições no inventário físico. Não deduplica linhas internas do fornecedor.
+
+Relatórios locais em data/auditoria/ciclo-ID.json. O resumo.json consolida as três atualizações mais recentes após a terceira. Verificar anomalias, comparacao_completa e menor_folga_segundos antes de avaliar capacidade. Se outro ciclo começar antes da leitura consistente, a comparação pode ficar incompleta. O arquivo estado.json guarda o mapa de caminhos para a próxima comparação. Não publicar esses arquivos.
+
+O replay de 12, 18, 21, 24 e 27 workers usa a ordem de início e a duração observada de cada tarefa concluída. Não reproduz efeitos de concorrência na API, espera por retries ou limites por grupo. Serve para selecionar capacidades candidatas a medições reais. A coleta não muda a agenda nem o teto de concorrência.
+
 ## Verificação
 Testes de calendário, contagem, unicidade, parâmetros do 630 e virada do dia. Agendador verificado com tabelas temporárias no PostgreSQL. Edge desktop e janela estreita com movimento reduzido, navegação por Tab, estado vazio por filtro, carregamento, erro de conexão e sucesso com dados reais. Axe sem violações nos estados desktop, vazio estreito e erro. Impeccable detect sem achados. Revalidação com 27 workers em 19/12/2026 sem achados no Impeccable e no axe. Testados intervalos de 1 a 99 dias e distribuição inicial dos 17 relatórios. A duração do ciclo real depende da Gobi. Na revisão mensal do 619 passaram dez testes, incluindo ano bissexto e proteção contra vazio. Controle verificado em tabelas temporárias com transição 27 → 24 → 26 → 27. Painel de workers aberto pelo teclado, axe e Impeccable sem achados.

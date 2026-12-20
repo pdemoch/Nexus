@@ -37,6 +37,12 @@ services:
       - bronze:/bronze
     command: python -u worker.py
     stop_grace_period: 25s
+  audit:
+    <<: *runtime
+    command: python -u audit.py
+    volumes:
+      - bronze:/bronze:ro
+      - ./data/auditoria:/audit
   dispatcher:
     <<: *runtime
     command: python -u dispatcher.py
