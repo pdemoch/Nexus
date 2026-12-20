@@ -1,0 +1,5 @@
+FROM python:3.12-slim
+WORKDIR /srv
+RUN pip install --no-cache-dir duckdb==1.4.3 psycopg2-binary==2.9.10 && mkdir /silver && chown 10001 /silver
+COPY backend/ ./
+USER 10001
