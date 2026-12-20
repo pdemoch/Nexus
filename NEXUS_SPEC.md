@@ -94,3 +94,8 @@ Conferidas as contagens das 17 fontes. A única diferença foi a retenção do �
 Entre os 18 vínculos não classificados como hipóteses, oito apresentaram linhas sem correspondência. No cadastro de produtos, 591 teve 8 ocorrências de pais sem cadastro (4 códigos), 625 teve 86, 619 teve 12.500 (18 com chave vazia), 630 teve 39 e 589 teve 5. O 589 teve ainda 37.614 linhas sem fornecedor e loja correspondentes, o 595 teve 10.442 sem cliente e loja e o 596 teve uma. Os três vínculos do 150 tiveram cobertura completa. Avaliar cadastros históricos antes de classificar ausências como erro.
 
 No 630 de dezembro, 7.672 linhas são repetições exatas além da primeira ocorrência, incluindo 3.862 com meta não zerada em caixas ou reais. Em novembro, 6.229 e 3.972 respectivamente. As quantidades se repetem na Bronze e na Silver. Preservar todas até validação comercial da granularidade.
+
+## Decisões comerciais e financeiras de 20/12/2026
+Preservar integralmente o 630. Comparadas com aritmética decimal na Bronze e na Silver, as somas de zmt_metars de novembro e dezembro de 2026 conferem até o centavo com as referências comerciais fornecidas. A validação é mensal e não estabelece unicidade por cliente. Quando o CNPJ chegar, conferir o nome do campo na API, incluí-lo como texto na projeção explícita da Silver e revalidar contagens e somas. Manter ausências históricas sem imputação. Não inferir loja ou cliente automaticamente.
+
+Títulos e notas fiscais são opcionais para o conjunto das movimentações bancárias. Preservar o 592 integralmente. Separar cobertura de chaves, elegibilidade dos indicadores e integridade. Ver RELACIONAMENTOS.md.

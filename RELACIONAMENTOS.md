@@ -27,12 +27,23 @@ As setas contínuas indicam cobertura completa sem multiplicação na amostra in
 
 ## Regras ainda abertas
 
-- **630.** Em 1.158.460 registros, 440.937 ocorrências repetem todos os campos de outra linha na mesma competência, com igualdade numérica e textos originais. Em 43 competências há repetição. Das ocorrências excedentes, 172.115 apresentam meta em caixas ou reais diferente de zero. A chave comercial proposta também colide. Confirmar com a origem se existe um identificador de linha ou dimensão ausente. Não eliminar registros nem publicar soma de metas até reconciliar um mês com um total oficial.
+- **630.** Em 1.158.460 registros, 440.937 ocorrências repetem todos os campos de outra linha na mesma competência, com igualdade numérica e textos originais. Em 43 competências há repetição. Das ocorrências excedentes, 172.115 apresentam meta em caixas ou reais diferente de zero. A chave comercial proposta também colide. O CNPJ ainda está ausente na origem. Preservar todas as ocorrências. A soma de zmt_metars sem deduplicação confere com os totais informados para novembro e dezembro de 2026 em ambas as camadas. A abertura por cliente permanece pendente até receber e validar o novo campo.
 - **Planejado e realizado.** Após validar o 630, agregar cada fonte separadamente na dimensão comum confirmada. Evitar associar uma meta mensal diretamente a cada item do pedido. Confirmar se o realizado usa data do pedido ou emissão da nota. O 150 não traz data de faturamento explícita.
 - **589 e 595.** Valores brutos de cabeçalhos podem se repetir por item. Validar a identidade documental e tratar devoluções antes de usar totais. O 595 ainda apresenta 336 excedentes na combinação testada.
 - **590 e 596.** Ao preservar vazios como um valor da chave composta, não houve repetição. Confirmar se parcela vazia significa título sem parcelamento. O 592 precisa de tipo de contraparte para escolher entre clientes e fornecedores.
 - **591, 624 e 625.** A combinação de data da captura, filial, produto pai e componente cobriu todo o 591 sem colisão. No 624, retirar número de lote vazio e usar o controle de lote deixa duas linhas incompletas. No 625 há quatro locais em branco. Nos saldos e custos diários usar posição por data, sem soma histórica.
 - **617, 619 e 629.** As chaves propostas têm colisões. Solicitar identificador técnico de movimento ou item. Conciliar pedidos do site com o 150 antes de combinar os canais.
+
+## Vínculos opcionais e critérios dos indicadores
+
+A Silver mantém todas as movimentações do 592. A ausência de título ou nota pode ser legítima. Apurar separadamente os casos sem vínculo aplicável, os casos com dados insuficientes e os vínculos ambíguos. Só medir falhas entre registros que exigem a relação após validar os critérios de elegibilidade.
+
+Os critérios abaixo foram observados no Nexus original e aguardam validação para os novos indicadores.
+
+- PMR (financeiro/pmr_engine.py) exige correspondência do movimento com o título a receber e deste com a nota de saída. O cadastro do cliente enriquece os registros via junção à esquerda.
+- PMP (financeiro/pmp_engine.py) exige título a pagar. A nota de entrada é opcional. A ponderação usa o valor pago. Evitar a alternativa de relacionar somente pelo fornecedor.
+- No 589, a soma de f1_valbrut por item pode multiplicar o valor do documento. Com filial, série, documento, fornecedor e loja, 80.629 grupos com itens distintos apresentaram um único valor bruto positivo em 20/12/2026. Validar a chave de cabeçalho antes de somar compras.
+- PME (financeiro/pme_engine.py) usa o código de produto do catálogo para os saldos 619, entradas 589 e movimentos 617. Consolida os saldos por produto e mês. Validar os filtros de tipo, filial, TES e movimento antes de adotar os critérios de estoque.
 
 ## Reproduzir a análise
 
