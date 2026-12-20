@@ -99,3 +99,10 @@ No 630 de dezembro, 7.672 linhas são repetições exatas além da primeira ocor
 Preservar integralmente o 630. Comparadas com aritmética decimal na Bronze e na Silver, as somas de zmt_metars de novembro e dezembro de 2026 conferem até o centavo com as referências comerciais fornecidas. A validação é mensal e não estabelece unicidade por cliente. Quando o CNPJ chegar, conferir o nome do campo na API, incluí-lo como texto na projeção explícita da Silver e revalidar contagens e somas. Manter ausências históricas sem imputação. Não inferir loja ou cliente automaticamente.
 
 Títulos e notas fiscais são opcionais para o conjunto das movimentações bancárias. Preservar o 592 integralmente. Separar cobertura de chaves, elegibilidade dos indicadores e integridade. Ver RELACIONAMENTOS.md.
+
+## Financeiro · auditoria prévia à Gold
+O script backend/finance_audit.py lê os Parquets dos relatórios 592, 596, 590, 595 e 589 e gera um arquivo local de revisão. Não publica indicadores. A chave de movimento para título considera filial, documento normalizado, prefixo, contraparte, loja, tipo e parcela. Em recebimentos usa e5_cliente e em pagamentos e5_clifor. A comparação alternativa aceita parcela vazia apenas quando vazia nos dois lados. As demais partes da chave são obrigatórias. A regra do grafo continua estrita.
+
+Agrupar títulos antes de cruzar com movimentos e identificar chaves com múltiplos candidatos. Agrupar itens de nota por filial, documento, série, contraparte e loja. Divergências de emissão ou total do cabeçalho impedem a atribuição automática da data da nota. Várias linhas não demonstram várias notas. Verificar a igualdade de linhas e soma dos movimentos antes e depois do cruzamento. O valor bruto registrado não equivale a caixa líquido.
+
+O diagnóstico de estorno usa os marcadores ES e E2 do original com filial, prefixo, número, parcela, tipo, contraparte, loja e sequência. Não excluir automaticamente lançamentos da mesma chave. Confirmar com a origem o sentido do movimento, a identidade de cada baixa, o vínculo de estorno e quais liquidações têm efeito caixa. A hipótese da parcela vazia e as datas iniciais dos prazos aguardam validação.

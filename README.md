@@ -21,3 +21,12 @@ Abra [Explorar](http://localhost:5174/#explorar/150/silver) para selecionar rela
 No Explorador, selecione camada e referência e aplique a pesquisa antes de clicar em Excel. O arquivo .xlsx inclui todas as páginas da seleção. Datas seguem dia/mês/ano e números usam os separadores regionais do Excel (1.234,56 em pt-BR). Valores que excedem 15 dígitos significativos são preservados como texto para evitar arredondamento. A exportação é local e pode incluir dados pessoais.
 
 Em Extrações, use Intervalo e depois Alterar intervalo → Limpar para remover o filtro. No Explorador, ajuste De e Até e clique em Aplicar. Último mês restaura o período padrão, do primeiro dia do mês à última data disponível até o fechamento do ciclo. Os dois limites são inclusivos. A consulta não altera a agenda. Os cadastros que guardam somente a versão atual ficam fora das consultas por intervalo.
+
+## Auditoria financeira local
+Com a Silver publicada, execute em PowerShell na raiz do Nexus. A planilha interna em `data/auditoria/financeiro.xlsx` inclui detalhes de documentos e permanece fora do Git. Feche a planilha antes de gerar uma nova versão.
+
+```powershell
+New-Item -ItemType Directory -Force data/auditoria
+docker compose build api
+docker run --rm --network none --memory 1400m -v nexus_silver:/silver:ro -v "${PWD}\backend:/srv:ro" -v "${PWD}\data\auditoria:/out" nexus-api:local python -u finance_audit.py
+```
