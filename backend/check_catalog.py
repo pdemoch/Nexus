@@ -37,6 +37,19 @@ def check():
 
         if totals("read_parquet('/silver/150/*.parquet')") != totals("vendas_150"):
             raise ValueError("daily_totals")
+        mismatches = db.execute("""select count(*) from vendas_150 v
+            left join clientes c on nullif(v.cliente,'')=c.a1_cod and nullif(v.loja,'')=c.a1_loja
+            left join hierarquia h on nullif(v.cliente,'')=h.cod and nullif(v.loja,'')=h.loja
+            left join produtos p on nullif(v.produto,'')=p.Codigo
+            where (v.descricao,v.razaosocial,v.cgc,v.segmento,v.canal,v.regional,v.modalidade,
+                   v.uf,v.municipio,v.gerente_cod,v.gerente_nome,v.supervisor_cod,v.supervisor_nome,
+                   v.vendedor,v.vendedor_cod,v.vendedor_nome)
+            is distinct from
+                  (p.Descricao,c.a1_nome,c.a1_cgc,c.segmento,h.canal,h.regional,h.modalidade,
+                   h.estado,h.municipio,h.gerente_cod,h.gerente_nome,h.supervisor_cod,h.supervisor_nome,
+                   h.vendedor_cod,h.vendedor_cod,h.vendedor_nome)""").fetchone()[0]
+        if mismatches:
+            raise ValueError("catalog_mismatch")
         counts = db.execute("""select count(*),count(*) filter(where bonificacao),
         count(*) filter(where canal_especial='Doações'),
         count(*) filter(where canal_especial='Próximo ao vencimento'),

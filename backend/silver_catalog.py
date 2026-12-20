@@ -6,7 +6,7 @@ import duckdb
 from db import tx
 
 FILE = Path("/silver/nexus.duckdb")
-VERSION = "sales-v1"
+VERSION = "sales-v2"
 COLUMNS = {
     152: "Codigo|Descricao|Tipo|Unidade|Cod. Grupo|Grupo|Fabricante|Categoria|Foco|Peso|Bloqueado",
     611: "a1_filial|a1_cod|a1_loja|a1_nome|a1_cgc|segmento|regional",
@@ -16,10 +16,26 @@ COLUMNS = {
 TABLES = {152: "produtos", 611: "clientes", 188: "hierarquia", 614: "fornecedores"}
 KEYS = {152: "Codigo", 611: "a1_cod,a1_loja", 188: "cod,loja", 614: "a2_cod,a2_loja"}
 SALES_SQL = """CREATE VIEW vendas_150 AS
-SELECT v.*,
+SELECT
+    v.filial,v.filialestfatu,v.id,v.origem,v.operacao,v.cfop,v.pedido,v.pedido_cliente,
+    v.dtapedido,v.dtaentrega,v.local,v.cod_motivo_corte,v.desc_motivo_corte,
+    v.status,v.referencia,v.cliente,v.loja,v.produto,
+    v.qtpedido,v.qtfatura,v.qtcd,v.qtpendencia,v.qtcorte,v.qtestoque,
+    v.vlpedido,v.vlcorte,v.vlfatura,v.vlcd,v.vlpendencia,
     coalesce(v.operacao='51',false) AS bonificacao,
-    CASE upper(v.regional) WHEN 'EIC' THEN 'Doações'
+    CASE upper(h.regional) WHEN 'EIC' THEN 'Doações'
         WHEN 'FIFEIRO' THEN 'Próximo ao vencimento' END AS canal_especial,
+    c.a1_nome AS razaosocial,c.a1_cgc AS cgc,c.segmento,c.a1_filial AS filial_cliente,
+    h."n fantasia" AS nome_fantasia,h.tipo_pessoa,h.bloqueado AS cliente_bloqueado,
+    h.regional,h.canal,h.modalidade,h.estado AS uf,h.municipio,
+    h."cod grp emp" AS grupo_empresa_cod,h."grp empresa" AS grupo_empresa,
+    h.leadtm,h."fracionamento lote" AS fracionamento_lote,h.dde,
+    h.codigo_pagamento,h.descricao_pagamento,
+    h.gerente_cod,h.gerente_nome,h.supervisor_cod,h.supervisor_nome,
+    h.vendedor_cod AS vendedor,h.vendedor_cod,h.vendedor_nome,
+    p.Descricao AS descricao,p.Tipo AS tipo_produto,p.Unidade AS unidade,
+    p."Cod. Grupo" AS grupo_produto_cod,p.Grupo AS grupo_produto,
+    p.Fabricante,p.Categoria,p.Foco,p.Peso,p.Bloqueado AS produto_bloqueado,
     c.a1_nome AS nome_cliente_atual,c.segmento AS segmento_cliente_atual,
     c.regional AS regional_cliente_atual,h.regional AS regional_hierarquia_atual,
     h.canal AS canal_hierarquia_atual,h.vendedor_cod AS vendedor_atual,
@@ -30,9 +46,9 @@ SELECT v.*,
     h.cod IS NOT NULL AS hierarquia_encontrada,
     p.Codigo IS NOT NULL AS produto_encontrado
 FROM read_parquet('/silver/150/*.parquet') v
-LEFT JOIN clientes c ON v.cliente=c.a1_cod AND v.loja=c.a1_loja
-LEFT JOIN hierarquia h ON v.cliente=h.cod AND v.loja=h.loja
-LEFT JOIN produtos p ON v.produto=p.Codigo"""
+LEFT JOIN clientes c ON nullif(v.cliente,'')=c.a1_cod AND nullif(v.loja,'')=c.a1_loja
+LEFT JOIN hierarquia h ON nullif(v.cliente,'')=h.cod AND nullif(v.loja,'')=h.loja
+LEFT JOIN produtos p ON nullif(v.produto,'')=p.Codigo"""
 
 
 def sources():
