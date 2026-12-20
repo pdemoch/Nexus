@@ -101,8 +101,15 @@ Preservar integralmente o 630. Comparadas com aritmética decimal na Bronze e na
 Títulos e notas fiscais são opcionais para o conjunto das movimentações bancárias. Preservar o 592 integralmente. Separar cobertura de chaves, elegibilidade dos indicadores e integridade. Ver RELACIONAMENTOS.md.
 
 ## Financeiro · auditoria prévia à Gold
-O script backend/finance_audit.py lê os Parquets dos relatórios 592, 596, 590, 595 e 589 e gera um arquivo local de revisão. Não publica indicadores. A chave de movimento para título considera filial, documento normalizado, prefixo, contraparte, loja, tipo e parcela. Em recebimentos usa e5_cliente e em pagamentos e5_clifor. A comparação alternativa aceita parcela vazia apenas quando vazia nos dois lados. As demais partes da chave são obrigatórias. A regra do grafo continua estrita.
+O script backend/finance_audit.py lê os Parquets dos relatórios 592, 596, 590, 595 e 589 e gera um arquivo local de revisão. Não publica indicadores. A chave de movimento para título considera filial, documento normalizado, prefixo, contraparte, loja, tipo e parcela. Em recebimentos usa e5_cliente e em pagamentos e5_clifor. Parcela vazia significa parcela única. O grafo e a auditoria aceitam vazio com vazio e exigem as demais partes da chave.
 
 Agrupar títulos antes de cruzar com movimentos e identificar chaves com múltiplos candidatos. Agrupar itens de nota por filial, documento, série, contraparte e loja. Divergências de emissão ou total do cabeçalho impedem a atribuição automática da data da nota. Várias linhas não demonstram várias notas. Verificar a igualdade de linhas e soma dos movimentos antes e depois do cruzamento. O valor bruto registrado não equivale a caixa líquido.
 
-O diagnóstico de estorno usa os marcadores ES e E2 do original com filial, prefixo, número, parcela, tipo, contraparte, loja e sequência. Não excluir automaticamente lançamentos da mesma chave. Confirmar com a origem o sentido do movimento, a identidade de cada baixa, o vínculo de estorno e quais liquidações têm efeito caixa. A hipótese da parcela vazia e as datas iniciais dos prazos aguardam validação.
+O diagnóstico de estorno usa os marcadores ES e E2 do original com filial, prefixo, número, parcela, tipo, contraparte, loja e sequência. Não excluir automaticamente lançamentos da mesma chave. Confirmar com a origem o sentido do movimento, a identidade de cada baixa, o vínculo de estorno e quais liquidações têm efeito caixa. As datas iniciais dos prazos aguardam validação.
+
+## Liquidação e escopo operacional
+Para operações usuais de compra, verificar SE2 (590) com SF1/SD1 (589) e fornecedor/loja no 614. Para vendas, verificar SE1 (596) com SF2/SD2 (595) e cliente/loja no 611. A direção vem do título. Conferir créditos, devoluções e estornos separadamente. O cadastro e a nota reforçam o vínculo sem garantir efeito de caixa.
+
+Compensação efetiva integra a quitação pelo valor abatido uma única vez. Distinguir principal liquidado, caixa e compensação. Preservar ambos os lançamentos de origem e exigir evidência para parear CP e BA. A data de cada baixa é a proposta para ponderar o prazo.
+
+O PMP operacional considera apenas PA, ME, MP, EM e PP no campo d1_tp. Classificar a nota antes da associação aos pagamentos. Manter notas mistas separadas até confirmar rateio. Sem nota não há comprovação do tipo de item. Os totais da auditoria são movimentos candidatos anteriores à aplicação dos critérios de estorno e liquidação.

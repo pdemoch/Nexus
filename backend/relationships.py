@@ -67,6 +67,8 @@ def measure(db, source, target, left, right, route):
         parts = []
         for i, name in enumerate(fields.split()):
             field = f"nullif(trim({name}), '')"
+            if name.endswith("_parcela"):
+                field = f"coalesce(trim({name}), '')"
             if i == 1:  # Document number only. Never change the original columns.
                 clean = f"case when regexp_full_match({field}, '[0-9]+[.]0+') then split_part({field}, '.', 1) else upper({field}) end"
                 field = f"case when {field} is not null then coalesce(nullif(ltrim({clean}, '0'), ''), '0') end"

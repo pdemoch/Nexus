@@ -36,10 +36,15 @@ def route(db, name, title, invoice, e, f, party, counterparty):
     tk = key(e, "num", party, "prefixo")
     ik = key(f, "doc", party, "serie", False)
     mk = key("e5", "numero", counterparty, "prefixo")
+    operational = (
+        "countif(d1_tp in ('PA','ME','MP','EM','PP'))" if invoice == 589 else "0"
+    )
+    catalog = "cad.clientes" if invoice == 595 else "cad.fornecedores"
+    code = "a1" if invoice == 595 else "a2"
     db.execute(f"""
     create temp table {name} as
     with notes as (
-        select {ik}, count(*) items, min({f}_emissao) issued,
+        select {ik}, count(*) items, {operational} eligible, min({f}_emissao) issued,
           count(distinct {f}_emissao) dates, count(distinct {f}_valbrut) amounts
         from s{invoice} group by all
     ), titles as (
@@ -57,9 +62,12 @@ def route(db, name, title, invoice, e, f, party, counterparty):
       case when copies=1 then actual_due end actual_due,
       case when copies=1 and dates=1 and amounts<=1 then issued end issued,
       case when copies=1 then items end items,
+      case when copies=1 then eligible end eligible,
+      case when copies=1 then registered is true end registered,
       case when copies=1 and (dates>1 or amounts>1) then true else false end nf_conflict
     from movements left join titles using(k0,k1,k2,k3,k4,k5,k6)
     left join notes using(k0,k1,k2,k3,k4)
+    left join (select distinct {code}_cod k3,{code}_loja k4,true as registered from {catalog}) using(k3,k4)
     """)
 
 
@@ -115,6 +123,49 @@ def tables(db):
         ),
     )
     yield (
+        "Origem do título",
+        " union all ".join(
+            f"""
+        select '{route}' rota, count(*) titulo_unico,countif(registered) com_cadastro,
+               countif(items>0 and registered) nf_e_cadastro,
+               countif(items>0 and not registered) nf_sem_cadastro,
+               countif(items is null and registered) cadastro_sem_nf
+        from {route} where copies=1"""
+            for route in ["receber", "pagar"]
+        ),
+    )
+    yield (
+        "PMP operacional",
+        """
+        select case when items is null then 'Sem nota'
+                    when nf_conflict then 'Cabeçalho divergente'
+                    when eligible=0 then 'Fora do escopo'
+                    when eligible=items then 'Integralmente operacional'
+                    else 'Nota mista' end escopo,
+               count(*) movimentos, countif(registered) com_fornecedor,
+               countif(e5_motbx='CMP') motivo_cmp,
+               countif(e5_tipodoc in ('ES','E2')) marcadores_estorno
+        from pagar join audit using(rid) where classe='Somente pagar'
+        group by all order by movimentos desc""",
+    )
+    yield (
+        "Compensações",
+        """
+        select classe,e5_tipodoc,e5_tipo,count(*) movimentos,sum(e5_valor) valor_registrado
+        from audit where e5_motbx='CMP' group by all order by movimentos desc""",
+    )
+    yield (
+        "Pares candidatos",
+        """
+        with pares as (
+            select e5_data,e5_filial,e5_clifor,e5_loja,e5_valor,
+                   countif(e5_tipodoc='CP') cp,countif(e5_tipodoc='BA') ba
+            from m where e5_motbx='CMP' and e5_tipodoc in ('BA','CP')
+            group by all
+        )
+        select cp,ba,count(*) grupos from pares group by all order by grupos desc""",
+    )
+    yield (
         "Ambiguidades",
         """
         select e5_data,e5_filial,e5_prefixo,e5_numero,e5_parcela,e5_tipo,e5_seq,
@@ -168,11 +219,13 @@ def export(db, path):
         for i, line in enumerate(
             [
                 "O valor registrado é a soma bruta do 592. Não representa entrada ou saída líquida.",
-                "Rotas compara chaves completas com a hipótese adicional de parcela vazia em ambos os lados.",
-                "Os totais de título único incluem essa hipótese. Várias linhas de nota podem representar itens.",
+                "Rotas distingue parcelas explícitas e parcelas únicas, vazias nos dois lados.",
+                "O PMP operacional classifica itens PA, ME, MP, EM e PP antes de avaliar a baixa. Várias linhas de nota podem representar itens.",
                 "Vínculos separa os movimentos em grupos exclusivos. Nenhum movimento foi removido.",
                 "Ambiguidades lista casos para análise interna. Não distribuir a planilha fora da equipe autorizada.",
                 "Estornos candidatos agrupa chaves com ES ou E2. A contagem de VL e outros não comprova cancelamento.",
+                "Pares candidatos agrupa CMP por data, filial, contraparte, loja e valor. Coincidência não comprova pareamento.",
+                "Aba PMP operacional inclui candidatos antes de estornos, compensações e regras de caixa.",
                 "Mensal usa a data do movimento. Os prazos médios dependem da validação das regras de caixa.",
             ],
             1,
@@ -199,7 +252,7 @@ def export(db, path):
                     )
                     tab.write(i, j, "(vazio)" if value == "" else value, style)
             tab.autofilter(0, 0, len(rows), len(names) - 1)
-            if title in ("Rotas", "Fontes"):
+            if title in ("Origem do título", "PMP operacional"):
                 print(names, rows)
             elif title == "Vínculos":
                 print([(row[0], row[1]) for row in rows])
@@ -224,9 +277,19 @@ if __name__ == "__main__":
             db.execute(
                 f"create view s{r} as select * from read_parquet('/silver/{r}/*.parquet')"
             )
+        db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
         prepare(db)
         dest = Path("/out/financeiro.xlsx")
         temp = dest.with_suffix(".partial")
+        from relationships import PATHS, measure
+
+        for spec, table in zip(PATHS[:2], ("receber", "pagar"), strict=True):
+            graph = measure(db, *spec)
+            counts = db.sql(
+                f"select count(*),count(copies),countif(copies>1) from {table}"
+            ).fetchone()
+            if counts != (graph["total"], graph["matched"], graph["multiple"]):
+                raise ValueError("Divergência entre grafo e auditoria")
         export(db, temp)
         if inventory() != files:
             temp.unlink()
