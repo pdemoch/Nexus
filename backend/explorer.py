@@ -3,6 +3,7 @@
 import gzip
 import json
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -220,6 +221,18 @@ def partitions(p):
         return c.fetchall()
 
 
+def display_value(value):
+    if value is None:
+        return None
+    if isinstance(value, Decimal):
+        if value.is_zero():
+            return "0"
+        whole, _, fraction = format(value, "f").partition(".")
+        fraction = fraction.rstrip("0")
+        return whole + "." + fraction if fraction else whole
+    return str(value)
+
+
 def read_page(p, output=None):
     r = p.report
     parts = partitions(p)
@@ -282,7 +295,12 @@ def read_page(p, output=None):
             sql += " where " + " or ".join(
                 f"contains(lower(cast({k} as varchar)),lower(?))" for k in search
             )
-            args += [p.query] * len(search)
+            args += [
+                p.query.replace(",", ".")
+                if str(meta[names.index(k)][1]).startswith("DECIMAL")
+                else p.query
+                for k in search
+            ]
         counts = db.execute(
             "select count(*),"
             + ",".join(
@@ -339,7 +357,7 @@ def read_page(p, output=None):
         return {
             "total": counts[0],
             "fields": fields,
-            "rows": [[str(v) if v is not None else None for v in row] for row in rows],
+            "rows": [[display_value(v) for v in row] for row in rows],
         }
 
 

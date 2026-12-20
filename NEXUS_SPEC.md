@@ -87,3 +87,10 @@ Em Extrações, filtrar os volumes da Bronze e a última coleta por referências
 A visão geral consulta /api/status a cada cinco segundos com a aba visível. A espessura representa o volume na consulta inicial ou atualização manual. O progresso e os workers são atualizados separadamente. Pulsos indicam trabalho ativo, sem estimar vazão. A seleção exibe o relatório, tarefas e workers.
 
 O Explorador oferece somente intervalo para dados temporais. Limitar o padrão ao último ciclo encerrado disponível na visão geral. Usar o mês da última referência disponível até esse limite, com o primeiro dia como início. Sem ciclo anterior, usar a última referência disponível. Cadastros atuais dispensam datas. Em 20/12/2026 o teste no Edge confirmou 01/12 a 19/12 no 150 e 27 workers distribuídos em 10 fontes durante a revisão. Axe e Impeccable sem ocorrências nas verificações realizadas.
+
+## Auditoria inicial da Silver de negócio em 20/12/2026
+Conferidas as contagens das 17 fontes. A única diferença foi a retenção do último produto por código no 152 (11 linhas). No 624 de 20/12 a Bronze e a Silver têm 2.403 empenhos zerados de 2.557 e soma 19.412,3445. A API usa representação decimal fixa na consulta e preserva a precisão sem conversão para float.
+
+Entre os 18 vínculos não classificados como hipóteses, oito apresentaram linhas sem correspondência. No cadastro de produtos, 591 teve 8 ocorrências de pais sem cadastro (4 códigos), 625 teve 86, 619 teve 12.500 (18 com chave vazia), 630 teve 39 e 589 teve 5. O 589 teve ainda 37.614 linhas sem fornecedor e loja correspondentes, o 595 teve 10.442 sem cliente e loja e o 596 teve uma. Os três vínculos do 150 tiveram cobertura completa. Avaliar cadastros históricos antes de classificar ausências como erro.
+
+No 630 de dezembro, 7.672 linhas são repetições exatas além da primeira ocorrência, incluindo 3.862 com meta não zerada em caixas ou reais. Em novembro, 6.229 e 3.972 respectivamente. As quantidades se repetem na Bronze e na Silver. Preservar todas até validação comercial da granularidade.

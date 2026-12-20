@@ -4,6 +4,11 @@ const fmt=n=>n==null?'—':Number(n).toLocaleString('pt-BR')
 const bytes=n=>n==null?'—':fmt(+(n/1048576).toFixed(2))+' MiB'
 const when=s=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'—'
 const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
+function cell(value,field){
+ if(value==null||value==='')return '<span class="warm">—</span>'
+ if(field.type.startsWith('DECIMAL'))return esc(value.replace('.',','))
+ return esc(value)
+}
 const table=(head,rows,label)=>'<div class="scroll" role="region" tabindex="0" aria-label="'+label+'"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 const jump=(id,layer,text)=>'<button class="link" data-open="'+id+'" data-layer="'+layer+'">'+text+' ↗</button>'
 const pages={inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Qualidade'}
@@ -223,7 +228,7 @@ async function records(){
      $('#records').innerHTML=res.fields.length?table(['Campo','Descrição','Tipo de leitura','Vazios no filtro'],res.fields.map(f=>[esc(f.name),esc(f.label),esc(f.type),fmt(f.blank)]),'Campos e tipos'):'<p>Referência sem campos.</p>'
    }else if(res.rows.length){
      const head=res.fields.map((f,i)=>'<button data-sort="'+i+'" title="'+esc(f.type)+'">'+esc(f.name)+(sort===i?(desc?' ↓':' ↑'):' ↕')+'</button>')
-     $('#records').innerHTML=table(head,res.rows.map(row=>row.map(v=>v==null||v===''?'<span class="warm">—</span>':esc(v))),'Registros')
+     $('#records').innerHTML=table(head,res.rows.map(row=>row.map((v,i)=>cell(v,res.fields[i]))),'Registros')
      all('[data-sort]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.sort);desc=i===sort?!desc:false;sort=i;page=0;records()})
    }else $('#records').innerHTML='<p>Nenhum registro encontrado para esta seleção.</p>'
    $('#count').textContent=fmt(res.total)+' registros'+(res.total&&!fieldMode?' · Página '+(page+1)+' de '+fmt(Math.ceil(res.total/25)):'')
