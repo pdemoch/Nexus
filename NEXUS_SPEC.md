@@ -42,7 +42,14 @@ DuckDB com uma thread e 180 MB de memória configurada no motor, contêiner limi
 Primeira validação real em 20/12/2026 cobriu 2.179 datas, 72 meses e 653.256 registros. Contagens e somas por dia sem divergências. Seis entregas ausentes. Há 653.222 IDs distintos, incluindo 34 pares repetidos, um deles idêntico após normalização. A chave de negócio ainda precisa ser definida antes de qualquer exclusão.
 
 ## Catálogo e regras de associação
-Em 20/12/2026 foram mapeados 17 relatórios e 270 campos. Consultar DICIONARIO.md e RELACIONAMENTOS.md. O perfil mais recente do 150 encontrou 33 IDs repetidos, todos com alteração de status, após atualização da Bronze. Tratar o identificador como candidato, sem exclusão automática. Priorizar 611 e 188 na Silver e validar o 630 antes de calcular metas.
+Em 20/12/2026 foram mapeados 17 relatórios e 270 campos. Consultar DICIONARIO.md e RELACIONAMENTOS.md. O perfil mais recente do 150 encontrou 33 IDs repetidos, todos com alteração de status, após atualização da Bronze. Preservar todas as ocorrências do 150, inclusive pedidos, IDs e linhas repetidos. Validar o 630 antes de calcular metas.
+
+## Visão vendas_150 e cadastros
+O catálogo /silver/nexus.duckdb referencia os Parquets do 150. A operação 51 marca bonificacao sem zerar valores e quantidades. A coluna canal_especial usa a regional do pedido para identificar EIC (doações) e FIFEIRO (produtos próximos do vencimento vendidos com desconto). Preservar canal e regional da origem, sem conversão de códigos de produto. Não recalcular preços. Esses indicadores podem coexistir.
+
+Junções à esquerda com clientes (611) e hierarquia (188) por cliente e loja e produtos (152) por código. Os atributos atuais são separados dos históricos. Cadastro de fornecedores (614) disponível separadamente. Para produtos com código repetido após aparar espaços, selecionar a linha inteira de maior posição no array JSON. Os clientes, hierarquia e fornecedores precisam ser únicos por código e loja para publicar o catálogo. Em conflito manter a última versão válida. Renovar o catálogo quando mudar o hash de algum cadastro ou sua versão de transformação.
+
+Validação de 20/12/2026 com 653.256 linhas e 11 somas diárias preservadas, 20.019 bonificações, 9.154 registros EIC e 728 FIFEIRO. Nenhum pedido sem cadastro. Conferidas as últimas posições dos 13.861 códigos no JSON do 152.
 
 ## Segunda carga histórica
 A primeira terminou em 8.018,9 segundos com 17.582 tarefas válidas e 12.179.386 linhas. Inventário de 255.096.589 bytes incluindo 1.532 partições vazias antigas. A segunda carga manual usa o mesmo período e preserva o estado da agenda. Comparar os JSONs de auditoria dos dois ciclos, inclusive tentativas extras e variações de linhas e bytes. O tempo inicial inclui mudanças de código e intervenções. Não atribuir toda a diferença a uma otimização isolada.

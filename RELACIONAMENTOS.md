@@ -17,13 +17,16 @@ flowchart LR
 
 As setas contínuas indicam cobertura completa sem multiplicação na amostra integral da origem indicada. As pontilhadas exigem tratamento de exceções. Não são restrições físicas de banco.
 
-1. Iniciar por 611 e 188. Cada um tem 54.475 combinações distintas de cliente e loja. Os dois cobrem as 653.256 linhas do 150. Preservar zeros iniciais, aparar espaços e verificar unicidade em cada atualização. A hierarquia atual não comprova a estrutura vigente no mês do pedido.
-2. Associar o 152 usando somente códigos com uma correspondência. O 150 teve cobertura completa, mas o 152 contém 11 pares de códigos repetidos após remoção de espaços. Foram observadas diferenças em descrição, tipo e unidade. A expansão de uma junção direta atingiria 501 linhas do 595, 9.037 do 617 e 5.914 do 619. Conservar a linha de origem e sinalizar cadastro ausente ou ambíguo.
+1. A visão vendas_150 associa 611 e 188. Cada um tem 54.475 combinações distintas de cliente e loja. Os dois cobrem as 653.256 linhas do 150. Preservar zeros iniciais, aparar espaços e verificar unicidade em cada atualização. A hierarquia atual não comprova a estrutura vigente no mês do pedido.
+2. Usar a dimensão produtos do 152 com a última ocorrência na ordem do JSON por código aparado. O 150 teve cobertura completa, mas o 152 contém 11 pares de códigos repetidos após remoção de espaços. Foram observadas diferenças em descrição, tipo e unidade. A expansão de uma junção direta atingiria 501 linhas do 595, 9.037 do 617 e 5.914 do 619. O dicionário mede a ambiguidade antes da seleção. A visão conserva a venda mesmo sem correspondência.
 3. Reconciliar a quantidade de linhas e as somas diárias das 11 medidas do 150 antes e depois das junções. Investigar diferenças antes de publicar indicadores.
+
+## Decisão sobre o 150
+
+- **150.** A leitura mais recente encontrou 33 IDs com dois registros cada. O status é a única diferença após normalização. Os 66 registros têm quantidade pedida, faturada ou valor faturado não nulo e diferente de zero em ao menos uma medida. ID e status foram únicos nessa leitura, mas status é mutável. Preservar todas as linhas e todos os status. A operação 51 marca bonificação. Não excluir doações ou vendas próximas do vencimento. Quantidades e valores permanecem como recebidos.
 
 ## Regras ainda abertas
 
-- **150.** A leitura mais recente encontrou 33 IDs com dois registros cada. O status é a única diferença após normalização. Os 66 registros têm quantidade pedida, faturada ou valor faturado não nulo e diferente de zero em ao menos uma medida. ID e status foram únicos nessa leitura, mas status é mutável. Antes de somar, confirmar se as linhas representam eventos ou estados sucessivos e qual campo define precedência.
 - **630.** Em 1.158.460 registros, 440.937 ocorrências repetem todos os campos de outra linha na mesma competência, com igualdade numérica e textos originais. Em 43 competências há repetição. Das ocorrências excedentes, 172.115 apresentam meta em caixas ou reais diferente de zero. A chave comercial proposta também colide. Confirmar com a origem se existe um identificador de linha ou dimensão ausente. Não eliminar registros nem publicar soma de metas até reconciliar um mês com um total oficial.
 - **Planejado e realizado.** Após validar o 630, agregar cada fonte separadamente na dimensão comum confirmada. Evitar associar uma meta mensal diretamente a cada item do pedido. Confirmar se o realizado usa data do pedido ou emissão da nota. O 150 não traz data de faturamento explícita.
 - **589 e 595.** Valores brutos de cabeçalhos podem se repetir por item. Validar a identidade documental e tratar devoluções antes de usar totais. O 595 ainda apresenta 336 excedentes na combinação testada.

@@ -9,6 +9,7 @@ from pathlib import Path
 
 import duckdb
 from db import tx
+from silver_catalog import refresh
 
 ROOT = Path("/silver/150")
 VERSION = "150-v1"
@@ -144,7 +145,15 @@ def sync(db):
         except (duckdb.Error, ValueError, OSError) as exc:
             failures[month] = type(exc).__name__
             print("Falha", month, type(exc).__name__, flush=True)
+    dimensions = False
+    if groups:
+        try:
+            dimensions = refresh()
+        except (duckdb.Error, ValueError, OSError) as exc:
+            failures["catalog"] = type(exc).__name__
+            print("Falha no catálogo", type(exc).__name__, flush=True)
     result = {
+        "catalog_updated": dimensions,
         "timestamp": time.time(),
         "months": len(groups),
         "updated": changed,
