@@ -18,6 +18,8 @@ CREATE TABLE IF NOT EXISTS tasks (
  UNIQUE(run,report,period)
 );
 ALTER TABLE tasks ADD COLUMN IF NOT EXISTS priority bigint;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS base_order bigint;
+CREATE INDEX IF NOT EXISTS recent_done ON tasks(run,updated DESC) WHERE status='done';
 CREATE INDEX IF NOT EXISTS priority_ready ON tasks(run,priority,id) WHERE status='waiting';
 CREATE INDEX IF NOT EXISTS task_status ON tasks(run,status);
 CREATE TABLE IF NOT EXISTS partitions (

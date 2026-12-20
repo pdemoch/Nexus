@@ -37,6 +37,9 @@ services:
       - bronze:/bronze
     command: python -u worker.py
     stop_grace_period: 25s
+  dispatcher:
+    <<: *runtime
+    command: python -u dispatcher.py
   api:
     <<: *runtime
     ports: ["127.0.0.1:5174:8000"]
