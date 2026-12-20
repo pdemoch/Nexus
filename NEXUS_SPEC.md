@@ -76,3 +76,6 @@ Lista técnica 591 por filial na última referência. Percorrer g1_cod → g1_co
 
 ## Exportação do explorador
 POST /api/engineering/excel recebe os mesmos parâmetros da página, ignora paginação e preserva filtros e ordenação da referência selecionada. Leitura em lotes de 500, arquivo temporário removido após resposta e nova aba ao atingir o limite do Excel. Desativar interpretação de textos como fórmulas ou links. Usar o dicionário para datas e decimais da Bronze, e os tipos nativos da Silver. Na verificação do 150, 133 linhas em seis páginas resultaram em 133 linhas de dados nas duas planilhas, com 1.463 células decimais em cada uma.
+
+## Visão geral e qualidade por fonte
+Exibir volumes em linhas e MiB separadamente, informação da última consulta e estado da carga. Não somar as duas camadas como dados únicos. A tela de qualidade compara as contagens de todas as fontes, indica diferenças e mostra o número de relações e hipóteses por tabela. O indicador de datas inválidas considera somente fontes com verificação disponível. Contagem igual não garante conteúdo igual. As regras específicas do 150 ficam em uma seção expansível.

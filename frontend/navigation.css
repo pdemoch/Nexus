@@ -18,9 +18,16 @@ main{margin-left:var(--rail);padding:36px clamp(24px,4vw,72px) 70px;transition:m
 #group:after{content:'⌄';margin-left:auto}
 #group[aria-expanded=false]:after{transform:rotate(-90deg)}
 #steps[hidden]{display:none}
-#steps{overflow:auto;max-height:calc(100dvh - 245px)}
+#steps{overflow:visible}
+@media(min-width:641px){
+ aside{overflow:visible;padding-block:clamp(10px,3vh,34px)}
+ aside [role=navigation]{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;outline-offset:-3px}
+ #steps a{padding-block:clamp(5px,1.6vh,14px)}
+ #group{margin-top:clamp(12px,5vh,56px)}
+}
 .mini #group:after{display:none}
 .mini #group{justify-content:center}
+aside :focus-visible{outline-offset:-3px}
 @media(max-width:980px){
 :root{--rail:84px}aside span,#collapse,#group:after{display:none}#group{justify-content:center}
 }
@@ -49,5 +56,5 @@ main :is(.actions,.line) button:enabled:active,#reload:enabled:active{transform:
 }
 #excel:enabled:hover,#find button:first-of-type:hover,#reload:enabled:hover,#toggle:enabled:hover{background-position:100% 50%}
 #steps a{transition:color .18s,background .22s,transform .22s}
-#steps a:hover{transform:translateX(2px)}
+#steps a:hover svg{transform:translateX(2px)}
 @media(prefers-reduced-motion:reduce){body *{animation:none!important;transition:none!important}}

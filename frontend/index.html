@@ -6,8 +6,7 @@
 <div id="notice" role="status">Consultando as camadas…</div>
 <section id="inicio" hidden aria-label="Visão geral">
 <div id="flow"></div>
-<div class="line"><h2>Catálogo de relatórios</h2><div class="actions"><select id="stage" aria-label="Filtrar por camada"><option value="">Todas as camadas</option><option value="silver">Com Silver</option><option value="bronze">Somente Bronze</option></select><input id="filter" type="search" placeholder="Nome ou código" aria-label="Filtrar catálogo"></div></div>
-<div id="catalog"></div></section>
+</section>
 <section id="explorar" hidden aria-label="Explorador">
 <div class="actions panel"><label>Relatório<select id="report"></select></label><label>Referência<select id="period"></select></label><label>Camada<select id="layer"><option value="bronze">Bronze</option><option value="silver">Silver</option></select></label><button id="compare" aria-pressed="false">Comparar camadas</button></div>
 <p id="grain"></p><div id="comparison"></div>
@@ -16,7 +15,7 @@
 </section>
 <section id="mapa" hidden aria-label="Relações">
 <div class="line"><h2>Vínculos da Silver</h2><select aria-label="Selecionar tabela" id="center"></select><div class="actions"><button id="minus" aria-label="Diminuir zoom">−</button><button id="reset">100%</button><button id="plus" aria-label="Aumentar zoom">+</button></div></div>
-<p>Selecione um nó ou caminho para ver sua composição. Arraste o mapa ou use as setas com o mapa em foco.</p>
+<p>Quanto maior o halo, mais linhas na Silver. Selecione um nó para ver o total e a participação. Arraste o mapa ou use as setas com o mapa em foco.</p>
 <div id="canvas" tabindex="0" role="region" aria-label="Mapa navegável"><div id="scene"></div></div><div id="inspect" aria-live="polite"></div><div id="edges"></div></section>
 <section id="qualidade" hidden aria-label="Qualidade"><div id="checks"></div><div id="validation"></div></section>
 </main></body></html>

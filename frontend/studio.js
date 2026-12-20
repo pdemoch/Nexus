@@ -14,29 +14,36 @@ async function api(path,body){
   return res.json()
 }
 function error(){ $('#notice').textContent='Dados indisponíveis. Clique em Atualizar para tentar novamente.' }
-function stack(){
- return '<svg class="stack" aria-hidden="true" viewBox="0 0 110 92">'+[36,19,2].map(y=>'<g transform="translate(0 '+y+')"><path class="'+(y===2?'top':'')+'" d="M5 27 55 3 105 27 55 51Z"/></g>').join('')+'</svg>'
-}
-function layer(cls,title,value,info,action,live=false){
- return '<article class="layer '+cls+'"><header><h2>'+title+'</h2>'+stack()+'</header><div class="num">'+value+'</div><p>'+info+'</p>'+action+(cls==='gold'?'':'<span class="bridge '+(live?'live':'')+'"></span>')+'</article>'
-}
 function home(){
- const n=Object.keys(data.silver).length
- const sum=k=>data.reports.reduce((a,r)=>a+(r[k]||0),0)
- $('#flow').innerHTML=layer('bronze','Bronze',fmt(sum('n'))+' linhas',data.reports.filter(r=>r.parts).length+' relatórios · '+bytes(sum('size')),'<a class="link" href="extracoes.html">Ver extrações ↗</a>',!!data.run&&!data.run.ended)+
- layer('silver','Silver',n+' de '+data.reports.length,'Relatórios publicados · '+bytes(data.silverBytes),n?jump(150,'silver','Explorar Silver'):'Aguardando processamento')+
- layer('gold','Gold','Planejada','Indicadores do planejamento anual','<a class="link" href="#qualidade">Verificar qualidade ↗</a>')
- catalog()
+ const sources=data.reports.slice().sort((a,b)=>b.n-a.n)
+ const silver=Object.values(data.silver)
+ const bronze=sources.reduce((total,r)=>total+(r.n||0),0)
+ const published=silver.reduce((total,s)=>total+s.rows,0)
+ const size=sources.reduce((total,r)=>total+(r.size||0),0)
+ const active=data.run&&!data.run.ended
+ const paths=sources.map((r,i)=>{
+   if(!r.n)return ''
+   const t=i/Math.max(1,sources.length-1)
+   const width=1+19*Math.sqrt(r.n/bronze)
+   const y=36+t*228
+   const d='M 12 '+y+' C 215 '+y+' 244 '+(422-430*t)+' 504 '+(156+38*Math.sin(6*t))+' S 814 '+(20+t*220)+' 988 '+y
+   const ready=!!data.silver[r.id]
+   return '<g data-stream="'+r.id+'" style="--speed:'+(4+i*.28)+'s;--lag:-'+i*.78+'s"><path class="ribbon" d="'+d+'" stroke-width="'+width+'"/><path class="current" d="'+d+'" stroke-width="'+Math.max(1,width*.23)+'"/><circle cx="12" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="#ffbb89"/><circle cx="988" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="'+(ready?'#6df6d5':'#556575')+'"/></g>'
+ }).join('')
+ $('#flow').innerHTML='<article class="river"><div class="line"><small>Gobi · '+(active?'Extração em andamento':data.run?'Última carga encerrada':'Aguardando carga')+'</small><a class="link" href="extracoes.html">Ver extrações ↗</a></div>'+
+ '<div class="totals"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>linhas de origem · '+bytes(size)+'</p></div><div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>linhas publicadas · '+bytes(data.silverBytes)+'</p></div></div>'+
+ (bronze?'<svg aria-hidden="true" viewBox="0 -45 1000 350" preserveAspectRatio="none"><defs><linearGradient id="riverColor"><stop stop-color="#ffae76"/><stop offset=".32" stop-color="#f2a5ff"/><stop offset=".64" stop-color="#77aaff"/><stop offset="1" stop-color="#61ffe1"/></linearGradient></defs>'+paths+'</svg>':'<p>Sem dados na Bronze.</p>')+
+ '<div class="line"><label>Destacar fluxo <select id="stream"><option value="">Todas as fontes</option>'+sources.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')+'</select></label><span id="streamInfo" role="status"></span></div></article>'+
+ '<div class="macro"><a href="#qualidade"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#qualidade"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a><div><strong>Gold</strong>Planejada</div></div>'
+ const highlight=()=>{
+   const id=$('#stream').value
+   const r=sources.find(s=>String(s.id)===id)
+   all('[data-stream]').forEach(g=>g.classList.toggle('dim',!!id&&g.dataset.stream!==id))
+   $('#streamInfo').textContent=r?fmt(r.n)+' na Bronze → '+fmt(data.silver[id]?.rows)+' na Silver':'Espessura por volume de linhas · movimento ilustrativo'
+ }
+ $('#stream').onchange=highlight
+ highlight()
 }
-function catalog(){
- const term=$('#filter').value.toLowerCase().trim(),stage=$('#stage').value
- const items=data.reports.filter(r=>(r.id+' '+r.name).toLowerCase().includes(term)&&(!stage||!!data.silver[r.id]===(stage==='silver')))
- $('#catalog').innerHTML=items.length?table(['Relatório','Bronze · linhas','Silver · linhas','Volume Bronze','Última coleta'],items.map(r=>[
- jump(r.id,'bronze','<code>'+r.id+'</code>'+esc(r.name)),fmt(r.n),data.silver[r.id]?jump(r.id,'silver',fmt(data.silver[r.id].rows)):'<span class="warm">Pendente</span>',bytes(r.size),when(r.latest)
- ]),'Catálogo'):'<p>Nenhum relatório encontrado.</p>'
-}
-$('#filter').oninput=catalog
-$('#stage').onchange=catalog
 document.addEventListener('click',e=>{
  const btn=e.target.closest('[data-open]')
  if(!btn)return
@@ -150,18 +157,24 @@ $('#next').onclick=()=>{page++;records()}
 $('#fields').onclick=()=>{fieldMode=!fieldMode;$('#fields').setAttribute('aria-pressed',fieldMode);records()}
 $('#compare').onclick=()=>{compare=!compare;$('#compare').setAttribute('aria-pressed',compare);records()}
 function quality(){
- const r=data.reports.find(x=>x.id===150),q=data.quality
  const meta=data.materializations||{}
- const extraErrors=Object.values(meta).reduce((n,x)=>n+Object.keys(x.errors).length,0)
+ const dates=Object.values(meta).filter(m=>m.invalidDates!=null&&!Object.keys(m.errors).length)
+ const errors=data.sync?Object.keys(data.sync.errors||{}).length+Object.values(meta).reduce((n,m)=>n+Object.keys(m.errors).length,0):null
+ let equal=0
  const list=data.reports.map(r=>{
-    const info=meta[r.id],sv=data.silver[r.id]
-    const delta=sv?sv.rows-(r.n||0):null
-    const message=!sv?(info?'Verificar carga':'Aguardando'):r.id===152?'Último por código':delta===0?'Contagem igual':'Revisar diferença'
-    return [jump(r.id,'bronze',r.id+' · '+esc(r.name)),fmt(r.n),fmt(sv?.rows),fmt(delta),fmt(info?.invalidDates),message]
+   const m=meta[r.id],s=data.silver[r.id]
+   const delta=s?s.rows-(r.n||0):null
+   if(delta===0)equal++
+   const links=data.links.filter(l=>l.from===r.id||l.to===r.id)
+   const message=!s?(m?'Verificar carga':'Aguardando'):delta===0?'Contagem igual':r.id===152&&delta<0?'Último por código':'Revisar diferença'
+   return [jump(r.id,s?'silver':'bronze',r.id+' · '+esc(r.name)),fmt(r.n),fmt(s?.rows),fmt(delta),fmt(s?m?.invalidDates:null),links.length+' / '+links.filter(l=>l.candidate).length,message]
  })
- $('#validation').innerHTML='<h2>Reconciliação por relatório</h2><p>Datas inválidas permanecem em colunas auxiliares. O traço indica uma verificação indisponível.</p>'+table(['Relatório','Bronze','Silver','Diferença','Datas inválidas','Regra'],list,'Reconciliação')
- const values=[['Linhas do 150 na Bronze',r.n],['Linhas do 150 na Silver',data.silver[150]?.rows],['IDs repetidos preservados',q.repeated],['Vendas com gerente na coordenação',q.manager],['Vendas sem coordenador',q.noCoordinator],['Vendas sem executivo',q.noExecutive],['Bonificações',q.bonus],['Meses ou cadastros com erro',data.sync?Object.keys(data.sync.errors).length+extraErrors:null]]
- $('#checks').innerHTML=values.map(([name,n])=>'<article class="panel">'+name+'<p class="num">'+fmt(n)+'</p></article>').join('')+'<article class="panel">Última verificação da Silver<p>'+when(data.sync?.timestamp*1000)+'</p>'+jump(150,'silver','Conferir pedidos')+'</article>'
+ const values=[['Contagens iguais',equal+' / '+list.length],['Datas inválidas · '+dates.length+' fontes',dates.length?fmt(dates.reduce((n,m)=>n+m.invalidDates,0)):'—'],['Erros de processamento',fmt(errors)],['Relações em análise',fmt(data.links.filter(l=>l.candidate).length)]]
+ $('#checks').innerHTML=values.map(([name,n])=>'<article>'+name+'<p class="num">'+n+'</p></article>').join('')
+ const q=data.quality
+ const sales=[['IDs repetidos preservados',q.repeated],['Gerente na coordenação',q.manager],['Sem coordenador',q.noCoordinator],['Sem executivo',q.noExecutive],['Bonificações',q.bonus]]
+ $('#validation').innerHTML='<div class="line"><h2>Reconciliação das fontes</h2><a class="link" href="#mapa">Investigar relações ↗</a></div><p>O traço indica verificação indisponível. A Silver mantém o último produto por código no 152.</p>'+table(['Relatório','Bronze','Silver','Diferença','Datas inválidas','Relações / hipóteses','Resultado'],list,'Reconciliação')+
+ '<details><summary>150 · Regras de pedidos e vendas</summary>'+table(['Regra','Total'],sales.map(([label,n])=>[label,fmt(n)]),'Vendas')+'</details>'
 }
 let scale=1,x=0,y=0,drag
 const canvas=$('#canvas')
@@ -204,7 +217,9 @@ function map(){
  $('#center').innerHTML=ids.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')
  $('#scene').innerHTML='<svg aria-label="Caminhos"><defs><linearGradient id="flux" x2="1" y2=".3"><stop stop-color="#6ceaff"/><stop offset=".55" stop-color="#a2a4ff"/><stop offset="1" stop-color="#eeafff"/></linearGradient></defs>'+data.links.map(wire).join('')+'</svg>'+ids.map(r=>{
    const [left,top]=positions[r.id]
-   return '<button class="node" style="--hue:'+Math.round(175+left/10)+';--delay:-'+(left%11)+'s;left:'+left+'px;top:'+top+'px" data-node="'+r.id+'">'+r.id+'<span>'+esc(r.name)+'</span></button>'
+   const rows=data.silver[r.id].rows
+   const halo=5+63*Math.cbrt(rows/Math.max(1,...ids.map(x=>data.silver[x.id].rows)))
+   return '<button class="node" title="'+fmt(rows)+' linhas na Silver" style="--halo:'+halo+'px;--hue:'+Math.round(175+left/10)+';--delay:-'+(left%11)+'s;left:'+left+'px;top:'+top+'px" data-node="'+r.id+'">'+r.id+'<span>'+esc(r.name)+'</span></button>'
  }).join('')
  all('[data-node]').forEach(b=>b.onclick=()=>selectNode(Number(b.dataset.node)))
  all('[data-edge]').forEach(g=>{
@@ -234,7 +249,7 @@ function edges(){
  const h=data.materializations?.[591]?.hierarchy
  const detail=h&&selected===591?'<p>Estrutura em '+h.day+' · '+fmt(h.parents)+' pais · '+fmt(h.intermediate)+' componentes também são pais · '+(h.cycles?'Ciclo detectado':'até '+h.depth+' ligações sucessivas · sem ciclos')+'</p>':''
  const link=data.links[chosen]
- $('#inspect').innerHTML='<strong>'+ (link?((link.route||'Vínculo')+' · '+titleFor(link.from)+' → '+titleFor(link.to)):selected+' · '+titleFor(selected)+' · '+fmt(data.silver[selected]?.rows)+' linhas')+'</strong>'+detail+
+ $('#inspect').innerHTML='<strong>'+ (link?((link.route||'Vínculo')+' · '+titleFor(link.from)+' → '+titleFor(link.to)):selected+' · '+titleFor(selected)+' · '+fmt(data.silver[selected]?.rows)+' linhas · '+(100*(data.silver[selected]?.rows||0)/Math.max(1,Object.values(data.silver).reduce((n,r)=>n+r.rows,0))).toLocaleString('pt-BR',{maximumFractionDigits:3})+'% da Silver')+'</strong>'+detail+
  (link?'<p>'+esc(link.left)+' → '+esc(link.right)+'</p>'+fmt(link.matched)+' de '+fmt(link.total)+' linhas de origem com vínculo'+(link.multiple!=null?' · '+fmt(link.multiple)+' com múltiplas linhas de destino · Documento sem zeros iniciais':'')+(link.candidate?' · Hipótese em validação':''):'')+
  '<div class="actions">'+matches.map(l=>'<button data-path="'+data.links.indexOf(l)+'">'+(l.route||'')+' '+l.from+' → '+l.to+(l.from===591?' · '+(l.left==='g1_cod'?'Pai':'Componente'):'')+'</button>').join('')+jump(selected,'silver','Explorar '+selected)+'</div>'
  all('[data-path]').forEach(b=>b.onclick=()=>{const g=$('[data-edge="'+b.dataset.path+'"]');g.onclick();g.focus({preventScroll:true})})

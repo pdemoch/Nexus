@@ -2,8 +2,8 @@
 const $=s=>document.querySelector(s)
 document.body.insertAdjacentHTML('afterbegin', `<aside>
 <div class="brand"><svg width="48" viewBox="0 0 56 52" aria-hidden="true">
-<defs><linearGradient id="stream" x2="1" y2=".6"><stop stop-color="#74fff0"/><stop offset=".5" stop-color="#52caff"/><stop offset="1" stop-color="#a298ff"/></linearGradient></defs>
-<g fill="none" stroke="url(#stream)" stroke-linecap="round" stroke-width="5">
+<defs><linearGradient id="brandStream" x2="1" y2=".6"><stop stop-color="#74fff0"/><stop offset=".5" stop-color="#52caff"/><stop offset="1" stop-color="#a298ff"/></linearGradient></defs>
+<g fill="none" stroke="url(#brandStream)" stroke-linecap="round" stroke-width="5">
 <path d="M9 37V15C9 5 19 4 25 14L34 30Q45 50 49 35V15"/>
 <path d="M9 37Q12 50 23 32L34 14Q45 -2 49 15" stroke-width="3"/>
 </g><g fill="#80fff0" stroke="#091623" stroke-width="2"><circle cx="9" cy="37" r="6"/><circle cx="49" cy="15" r="6"/><circle cx="28.5" cy="22" r="5"/></g></svg><span>nexus</span></div>
