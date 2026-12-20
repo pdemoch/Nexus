@@ -9,6 +9,16 @@ from pydantic import BaseModel, Field
 router = APIRouter(prefix="/api/engineering")
 
 
+def analytical_view(db):
+    # Preserva a Gold integral para auditoria.
+    db.read_parquet(str(DEST)).create_view("movimentos")
+    db.execute("""create view gold as select * from movimentos
+        where rota is distinct from 'PMR' or (
+            nullif(trim(nf),'') is not null and emissao is not null
+            and dia is not null and valor > 0
+        )""")
+
+
 class Finance(BaseModel):
     route: Literal["PMR", "PMP"]
     month: str | None = Field(None, pattern=r"^[0-9]{4}-(0[1-9]|1[012])$")
@@ -30,7 +40,7 @@ def finance(p: Finance):
     if not DEST.exists():
         raise HTTPException(503, "Gold indisponível")
     with duckdb.connect(config={"threads": 1, "memory_limit": "230MB"}) as db:
-        db.read_parquet(str(DEST)).create_view("gold")
+        analytical_view(db)
         if p.key:
             return {
                 "history": rows(

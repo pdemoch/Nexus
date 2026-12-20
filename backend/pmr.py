@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import duckdb
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
-from finance_api import rows
+from finance_api import analytical_view, rows
 from finance_gold import DEST
 from pydantic import BaseModel, Field
 from spreadsheet import write_book
@@ -51,7 +51,7 @@ def connection():
     if not DEST.exists():
         raise HTTPException(503)
     db = duckdb.connect(config={"threads": 1, "memory_limit": "280MB"})
-    db.read_parquet(str(DEST)).create_view("gold")
+    analytical_view(db)
     return db
 
 
@@ -163,9 +163,7 @@ def prepare_base(db, p: Query, key=None):
         case when tipo in ('ES','E2') then 'Fora · estorno'
              when not coalesce(list_contains(?::varchar[],tipo),false) then 'Fora · tipo desmarcado'
              when revisar then 'Fora · título com estorno ou carteira descontada'
-             when emissao is null then 'Fora · sem emissão de NF vinculada'
              when dias<0 then 'Fora · anterior à emissão'
-             when valor is null or valor<=0 then 'Fora · valor ausente ou não positivo'
              when tipo in ('VL','BL') and motivo='CMP' then 'Fora · baixa por compensação'
              else 'Incluído' end situacao
         from selected)

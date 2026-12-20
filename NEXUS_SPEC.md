@@ -134,3 +134,7 @@ A referência funcional é FinanceiroArena.tsx do Nexus original. Manter as excl
 Agrupar pela razão social atual do 611, preservando códigos e lojas nos documentos. Consolidar status do 188 por CNPJ, com prioridade para inativo conforme referência original. Filtros múltiplos combinam alternativas da mesma dimensão e interseção entre dimensões. Exibir parcelas e baixas inclusive as desconsideradas. A aba de histórico abre o título inteiro fora dos limites do filtro e busca os itens no 595 por filial, série, NF, cliente, loja e emissão. Descrição pelo 152. Unitário calculado por d2_total dividido por d2_quant, sem divisão por zero. Valores de nota e título podem repetir por movimento. Não somar essas colunas. A exportação lista todos os movimentos filtrados e separa o peso elegível.
 
 Verificações locais em 20/12/2026. Ponderação reconciliada nos três prazos entre junho e novembro. Soma dos gráficos por mês e regional igual ao total. Arquivo de novembro com duas regionais conferido por quantidade de linhas e soma dos pesos.
+
+### Base fiscal do PMR
+
+Como no Nexus original, o vínculo SE5 → SE1 → SF2 é obrigatório antes de oferecer busca, opções, ranking, histórico, simulações e Excel. Exigir movimento positivo datado e NF de saída identificada com emissão válida. Preservar na Gold o movimento sem vínculo fiscal para auditoria. Não transferir automaticamente ao PMP nem bloquear por nome ou série. O prazo realizado usa o valor de cada movimento elegível e os dias desde a emissão da nota. Preservar as regras de caixa e revisão definidas acima.

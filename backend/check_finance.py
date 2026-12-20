@@ -53,6 +53,15 @@ def check_pmr():
     from pmr import Query, Title, connection, pmr, title
 
     with connection() as db:
+        invalid, lost, pmp_delta = db.sql("""
+            select countif(rota='PMR' and (nullif(trim(nf),'') is null or emissao is null
+                or dia is null or valor is null or valor<=0)),
+                (select count(*) from movimentos where rota='PMR' and situacao='Incluído')
+                - countif(rota='PMR' and situacao='Incluído'),
+                (select count(*) from movimentos where rota='PMP') - countif(rota='PMP')
+            from gold""").fetchone()
+        if invalid or lost or pmp_delta:
+            raise ValueError("Divergência na base fiscal do PMR ou alteração do PMP")
         period = db.sql("""select strftime(max(dia),'%Y-%m') from gold
               where rota='PMR' and situacao='Incluído'""").fetchone()[0]
         sample = db.execute(
