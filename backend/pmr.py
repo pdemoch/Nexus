@@ -1,0 +1,226 @@
+"""Painel PMR. As agregações são feitas sobre as baixas, nunca sobre itens."""
+
+from calendar import monthrange
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import duckdb
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
+from finance_api import rows
+from finance_gold import DEST
+from pydantic import BaseModel, Field
+from spreadsheet import write_book
+from starlette.background import BackgroundTask
+
+router = APIRouter(prefix="/api/engineering")
+
+FACETS = (
+    "regional",
+    "segmento",
+    "status_cliente",
+    "motivo",
+    "gerente_nome",
+    "coordenador_nome",
+    "executivo_nome",
+    "canal",
+)
+MONTH = r"^[1-9][0-9]{3}-(0[1-9]|1[012])$"
+
+
+class Query(BaseModel):
+    start: str = Field(pattern=MONTH)
+    end: str = Field(pattern=MONTH)
+    filters: dict[str, list[str]] = Field(default_factory=dict, max_length=8)
+    search: str = Field("", max_length=100)
+    client: str | None = Field(None, max_length=512)
+    sort: str = ""
+    desc: bool = True
+    page: int = Field(0, ge=0, le=100000)
+    excel: bool = False
+
+
+def connection():
+    if not DEST.exists():
+        raise HTTPException(503)
+    db = duckdb.connect(config={"threads": 1, "memory_limit": "280MB"})
+    db.read_parquet(str(DEST)).create_view("gold")
+    return db
+
+
+class Lookup(BaseModel):
+    term: str = Field(min_length=3, max_length=100)
+
+
+@router.post("/pmr/clients")
+def clients(p: Lookup):
+    with connection() as db:
+        return rows(
+            db,
+            """
+           select distinct nome,cnpj from gold where rota='PMR' and nome is not null
+           and contains(lower(concat_ws(' ',nome,cnpj,codigo)),lower(?))
+           order by nome,cnpj limit 15""",
+            [p.term],
+        )
+
+
+@router.get("/pmr/options")
+def options():
+    with connection() as db:
+        return {
+            k: [
+                r[0]
+                for r in db.sql(
+                    f"select distinct coalesce(nullif({k},''),'Sem cadastro') v from gold where rota='PMR' order by 1"
+                ).fetchall()
+            ]
+            for k in FACETS
+        }
+
+
+def rate(col):
+    return f"sum(peso*({col}))/nullif(sum(peso) filter(where ({col}) is not null),0)"
+
+
+STATS = f"""count(peso) movimentos,sum(peso) total,{rate("dias")} realizado,
+{rate("vencimento-emissao")} venc,{rate("contratado-emissao")} previsto"""
+DETAIL = """select cliente,cnpj,codigo,loja,regional,segmento,status_cliente,gerente_nome,coordenador_nome,executivo_nome,
+filial,serie,coalesce(nf,documento) nota,parcela,emissao,valor_titulo,valor_nf,contratado,vencimento,dia,valor,peso,
+case when peso is not null then dias end realizado,vencimento-emissao venc,contratado-emissao previsto,
+dia-vencimento atraso,tipo,motivo,situacao,sequencia"""
+
+
+def export(db):
+    temp = TemporaryDirectory()
+    try:
+        path = Path(temp.name) / "PMR.xlsx"
+        cur = db.execute(DETAIL + " from base order by dia,rid")
+        write_book(
+            path,
+            cur,
+            [{"name": m[0], "type": str(m[1])} for m in cur.description],
+            "silver",
+        )
+        return FileResponse(
+            path,
+            filename="PMR.xlsx",
+            headers={"Cache-Control": "no-store"},
+            background=BackgroundTask(temp.cleanup),
+        )
+    except Exception:
+        temp.cleanup()
+        raise
+
+
+@router.post("/pmr")
+def pmr(p: Query):
+    start = date.fromisoformat(p.start + "-01")
+    end = date.fromisoformat(p.end + "-01")
+    end = end.replace(day=monthrange(end.year, end.month)[1])
+    if end < start:
+        raise HTTPException(422)
+    args = [start, end, p.search]
+    where = """rota='PMR' and dia between ? and ? and contains(lower(concat_ws(' ',nome,cnpj,codigo,documento,nf)),lower(?))"""
+    for k, v in p.filters.items():
+        if k not in FACETS or len(v) > 5000:
+            raise HTTPException(422)
+        if v:
+            where += (
+                f" and coalesce(nullif({k},''),'Sem cadastro') in (select unnest(?))"
+            )
+            args.append(v)
+    name = "coalesce(nullif(nome,''),'Código '||codigo||' / '||loja)"
+    if p.client:
+        where += f" and {name}=?"
+        args.append(p.client)
+    with connection() as db:
+        db.execute(
+            f"""create temp table base as select *,{name} cliente,
+            case when situacao='Incluído' then valor end peso from gold where {where}""",
+            args,
+        )
+        if p.excel:
+            return export(db)
+        summary = rows(
+            db,
+            f"""select {STATS},count(distinct (filial,serie,nf,codigo,loja))
+        filter(where peso is not null) notas, count(*) registros from base""",
+            [],
+        )[0]
+        summary["days"] = (end - start).days + 1
+        groups = {}
+        for k, expr in [
+            ("months", "strftime(dia,'%Y-%m')"),
+            ("regions", "coalesce(nullif(regional,''),'Sem cadastro')"),
+        ]:
+            groups[k] = rows(
+                db,
+                f"select {expr} grupo,{STATS} from base where peso is not null group by 1 order by 1",
+                [],
+            )
+        reasons = rows(
+            db, "select situacao,count(*) n from base group by 1 order by 2 desc", []
+        )
+        if p.client:
+            sql = DETAIL + ",chave,rid from base"
+            fallback = "dia"
+            tie = "rid"
+        else:
+            sql = f"""select cliente,string_agg(distinct codigo,', ' order by codigo) codigos,
+            string_agg(distinct segmento,', ' order by segmento) segmentos,{STATS}
+            from base group by cliente"""
+            fallback = "total"
+            tie = "cliente"
+        headers = [
+            m[0] for m in db.execute(f"select * from ({sql}) limit 0").description
+        ]
+        sort = p.sort if p.sort in headers else fallback
+        direction = "desc" if p.desc else "asc"
+        items = rows(
+            db,
+            f'select * from ({sql}) order by "{sort}" {direction} nulls last,{tie} limit 26 offset ?',
+            [25 * p.page],
+        )
+        return {
+            **groups,
+            "summary": summary,
+            "items": items[:25],
+            "more": len(items) > 25,
+            "reasons": reasons,
+            "updated": DEST.stat().st_mtime,
+        }
+
+
+class Title(BaseModel):
+    key: str = Field(max_length=1024)
+
+
+@router.post("/pmr/title")
+def title(p: Title):
+    with connection() as db:
+        history = rows(
+            db,
+            """select dia,tipo,motivo,valor,situacao,sequencia,documento,parcela,
+        emissao,titulo,vencimento,contratado,dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
+        cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from gold
+        where chave=? and rota='PMR' order by dia,sequencia,rid""",
+            [p.key],
+        )
+        if not history:
+            raise HTTPException(404)
+        h = history[0]
+        items = []
+        if h["nf"] and h["emissao"]:
+            db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
+            items = rows(
+                db,
+                """select d2_item item,d2_cod codigo,p.Descricao descricao,d2_quant quantidade,
+            d2_um unidade,d2_total/nullif(d2_quant,0) unitario,d2_total total,d2_lotectl lote
+            from read_parquet('/silver/595/*.parquet') left join cad.produtos p on d2_cod=p.Codigo
+            where f2_filial=? and f2_serie=? and f2_doc=? and f2_cliente=? and f2_loja=? and f2_emissao=?
+            order by d2_item""",
+                [h[k] for k in ("filial", "serie", "nf", "codigo", "loja", "emissao")],
+            )
+        return {"history": history, "products": items}

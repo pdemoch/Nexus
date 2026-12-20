@@ -49,5 +49,32 @@ def check():
             print(route, result["month"], len(movements), "OK")
 
 
+def check_pmr():
+    from pmr import Query, Title, connection, pmr, title
+
+    with connection() as db:
+        period = db.sql("""select strftime(max(dia),'%Y-%m') from gold
+              where rota='PMR' and situacao='Incluído'""").fetchone()[0]
+        sample = db.execute(
+            """select dia,emissao,vencimento,contratado,valor,chave
+           from gold where rota='PMR' and situacao='Incluído'
+           and strftime(dia,'%Y-%m')=?""",
+            [period],
+        ).fetchall()
+    result = pmr(Query(start=period, end=period))
+    for group in ("months", "regions"):
+        if sum(r["total"] for r in result[group]) != result["summary"]["total"]:
+            raise ValueError(group)
+    for idx, key in [(0, "realizado"), (2, "venc"), (3, "previsto")]:
+        total = sum(row[4] for row in sample if row[idx])
+        numerator = sum((row[idx] - row[1]).days * row[4] for row in sample if row[idx])
+        if total and not math.isclose(float(numerator / total), result["summary"][key]):
+            raise ValueError(key)
+    if not title(Title(key=sample[0][-1]))["products"]:
+        raise ValueError("NF sem itens")
+    print("PMR ponderado, totais e itens OK")
+
+
 if __name__ == "__main__":
     check()
+    check_pmr()

@@ -1,0 +1,32 @@
+#finFilter [hidden],#pmrPanel [hidden]{display:none}
+#pmrFilters .actions{align-items:end;margin-top:15px}
+#pmrFilters label{min-width:0}
+#pmrFilters label:nth-child(3){flex:1 1 205px}
+#pmrApply{background:var(--mint);color:#062334;font-weight:700}
+#pmrDims{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:10px;margin-top:15px}
+#pmrDims fieldset{min-width:0;border:1px solid var(--line);border-radius:10px}
+#pmrDims fieldset div{max-height:150px;overflow:auto}
+#pmrDims label{display:flex;align-items:center;font-size:13px;padding:4px;overflow-wrap:anywhere}
+#pmrDims input{accent-color:var(--mint)}
+#pmrApplied{font-size:13px;overflow-wrap:anywhere}
+.pmrMetrics,.series{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
+.pmrMetrics{padding:26px 0;border-block:1px solid var(--line)}
+.pmrMetrics strong{display:block;font:650 clamp(22px,2.4vw,44px) Oxanium;margin-top:7px}
+.c0,.low{color:#74f7d7}.c1{color:#90bbff}.c2{color:#d1a8ff}.mid{color:#ffd08a}.high{color:#ff9f9f}
+.impact{margin:16px 0 24px;padding:12px 16px;border-left:3px solid var(--mint);background:#0b202c}
+.impact b{color:var(--mint)}.impact p{font-size:13px;margin:5px 0}
+.series{justify-content:flex-start;font-size:14px;color:#aff1ff}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:25px;margin:18px 0}
+.plot{min-width:0;background:#0c1c29;padding:18px;border-radius:16px}
+.plotScroll{overflow:auto}
+.plot .scale{color:var(--soft);font-size:12px;margin-top:6px}
+.plot h2{font-size:17px}
+.plot svg{width:100%;display:block;height:200px;cursor:crosshair}
+.plotLabels{display:flex}
+.plotLabels button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:12px;overflow-wrap:anywhere;min-height:44px}
+.curve{stroke:currentColor;fill:currentColor;stroke-width:2}
+.plot p{font-size:14px;color:var(--ink)}
+#pmrResults .scroll td{white-space:nowrap}
+#pmrResults .scroll td:first-child{max-width:340px;white-space:normal}
+#pmrResults h2{scroll-margin-top:20px}
+#titleHistory h3{margin-top:24px}

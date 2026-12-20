@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><script src="studio.js" defer></script></head>
+<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="pmr.css"><script src="studio.js" defer></script><script defer src="pmr.js"></script></head>
 <body>
 <main><header><div><h1>Visão geral</h1></div><div class="actions"><span id="stamp"></span><button id="reload">↻ Atualizar</button></div></header>
 <div id="notice" role="status">Consultando as camadas…</div>
@@ -28,8 +28,15 @@
 <section id="financeiro" hidden aria-label="Painel financeiro">
 <form id="finFilter" class="actions">
 <label>Indicador<select id="indicator"><option value="PMR">PMR · Recebimentos</option><option value="PMP">PMP · Pagamentos</option></select></label>
-<label>Mês de liquidação<input type="month" id="month"></label>
-<label>Buscar<input type="search" id="finTerm" maxlength="100" placeholder="Nome, código ou documento"></label><button>Pesquisar</button></form>
+<label id="payMonth">Mês de liquidação<input type="month" id="month"></label>
+<label id="paySearch">Buscar<input type="search" id="finTerm" maxlength="100" placeholder="Nome, código ou documento"></label><button>Pesquisar</button></form>
+<div id="pmrPanel" hidden>
+<form id="pmrFilters">
+<div class="actions"><label>De<input required type="month" id="pmrFrom"></label><label>Até<input required type="month" id="pmrTo"></label>
+<label>Cliente ou documento<input type="search" id="pmrSearch" list="pmrNames" autocomplete="off" placeholder="Razão social, CNPJ, código ou NF" maxlength="100"></label>
+<button type="button" aria-expanded="false" aria-controls="pmrDims" id="pmrExpand">Filtros</button><button id="pmrApply">Aplicar</button><button type="reset">Limpar</button><button type="button" id="pmrExcel">↓ Excel</button></div>
+<datalist id="pmrNames"></datalist><div id="pmrDims" hidden></div><p id="pmrApplied"></p></form>
+<div id="pmrResults"></div></div>
 <div id="finResults"></div>
 <dialog id="titleDialog" aria-labelledby="titleHeading"><div class="line"><h2 id="titleHeading">Movimentos do título</h2><form method="dialog"><button>Fechar</button></form></div><div id="titleHistory"></div></dialog>
 </section></main></body></html>

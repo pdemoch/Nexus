@@ -33,6 +33,11 @@ def build():
         policy_views(db)
         db.execute("""
         create temp table base as
+        with status_cgc as (
+            select a1_cgc,case when bool_or(h.bloqueado='INATIVO') then 'INATIVO'
+             when bool_or(h.bloqueado='ATIVO') then 'ATIVO' else 'SEM STATUS' end as status_cliente
+            from cad.clientes cc left join cad.hierarquia_comercial h on cc.a1_cod=h.cod and cc.a1_loja=h.loja
+            where nullif(a1_cgc,'') is not null group by 1)
         select a.rid,a.e5_data dia,a.e5_valor valor,a.e5_tipodoc tipo,a.e5_motbx motivo,
         a.e5_numero documento,a.e5_filial filial,a.e5_prefixo serie,a.e5_tipo especie,
         a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,
@@ -42,9 +47,14 @@ def build():
         case when rota='PMR' then r.issued else p.issued end emissao,
         case when rota='PMR' then r.opened else p.opened end titulo,
         case when rota='PMR' then r.actual_due else p.actual_due end vencimento,
+        c.a1_cgc cnpj,c.segmento,h.regional,h.canal,h.gerente_nome,h.coordenador_nome,h.executivo_nome,
+        coalesce(sc.status_cliente,'SEM STATUS') status_cliente,
+        r.due_date contratado,r.title_value valor_titulo,r.gross valor_nf,r.invoice_number nf,
         case when rota is not null then to_json([rota,filial,serie,doc(documento),especie,coalesce(parcela,''),codigo,loja]) end chave
         from financial_review a join receber r using(rid) join pagar p using(rid)
         left join cad.clientes c on a.e5_cliente=c.a1_cod and a.e5_loja=c.a1_loja
+        left join cad.hierarquia_comercial h on c.a1_cod=h.cod and c.a1_loja=h.loja
+        left join status_cgc sc on sc.a1_cgc=c.a1_cgc
         left join cad.fornecedores f on a.e5_clifor=f.a2_cod and a.e5_loja=f.a2_loja
         """)
         db.execute(f"""

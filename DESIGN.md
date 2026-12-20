@@ -19,3 +19,6 @@ Em Extrações, usar Intervalo → De / Até → Aplicar. No Explorador, manter 
 Decimais da Silver no Explorador usam vírgula sem notação científica e mantêm todas as casas significativas. Zero aparece como 0, ausências como traço. Códigos textuais conservam zeros iniciais. Em 20/12/2026, Edge e axe sem violações detectadas na consulta do 624. Impeccable sem achados. A planilha de 19 e 20/12 preservou os 5.114 empenhos numéricos.
 
 Financeiro apresenta uma prévia mensal de PMR e PMP, com navegação por contraparte até o histórico do título. Mostrar as exclusões e separar o valor registrado do peso no indicador. Edge, teclado, Escape, redução de movimento, vazio, erro e janela estreita testados. Axe e Impeccable sem ocorrências nas verificações efetuadas.
+
+## Painel de recebimentos
+Em Financeiro, o PMR abre nos seis meses fechados anteriores ao mês corrente em Brasília. As cores identificam recebimento, vencimento real e prazo contratual. As barras representam reais e as linhas representam dias. Foco, clique ou ponteiro exibem os valores de cada mês e regional. O ranking abre os documentos e o histórico com itens. Edge, teclado, Escape, movimento reduzido, largura estreita, erro e vazio testados. Axe sem violações nas superfícies testadas e Impeccable sem achados.

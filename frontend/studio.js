@@ -376,6 +376,10 @@ const brDate=d=>d?d.split('-').reverse().join('/'):'—'
 const days=n=>n==null?'—':fmt(+Number(n).toFixed(2))+' dias'
 let party=null,finPage=0
 async function finance(){
+ const pmr=$('#indicator').value==='PMR'
+ $('#pmrPanel').hidden=!pmr
+ for(const el of all('#payMonth,#paySearch,#finFilter button,#finResults'))el.hidden=pmr
+ if(pmr){await window.renderPMR();return}
  const token=++serial,kind=$('#indicator').value
  const out=$('#finResults')
  out.innerHTML='<p role="status">Consultando a Gold…</p>'
@@ -423,7 +427,7 @@ async function historyTitle(key,kind){
  }catch{body.textContent='Histórico indisponível.'}
 }
 $('#finFilter').onsubmit=e=>{e.preventDefault();party=null;finPage=0;finance()}
-$('#indicator').onchange=()=>{party=null;finPage=0;$('#finTerm').value='';finance()}
+$('#indicator').onchange=()=>{++serial;party=null;finPage=0;$('#finTerm').value='';finance()}
 $('#month').onchange=()=>{party=null;finPage=0;finance()}
 
 window.onhashchange=show

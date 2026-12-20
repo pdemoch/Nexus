@@ -44,11 +44,11 @@ def route(db, name, title, invoice, e, f, party, counterparty):
     db.execute(f"""
     create temp table {name} as
     with notes as (
-        select {ik}, count(*) items, {operational} eligible, min({f}_emissao) issued,
+        select {ik}, count(*) items, min({f}_valbrut) gross, min({f}_doc) invoice_number, {operational} eligible, min({f}_emissao) issued,
           count(distinct {f}_emissao) dates, count(distinct {f}_valbrut) amounts
         from s{invoice} group by all
     ), titles as (
-        select {tk},count(*) copies,min({e}_emissao) opened,
+        select {tk},count(*) copies,min({e}_valor) title_value,min({e}_emissao) opened,
                min({e}_vencto) due_date,min({e}_vencrea) actual_due
         from s{title} group by all
     ), movements as (
@@ -57,6 +57,9 @@ def route(db, name, title, invoice, e, f, party, counterparty):
     select rid,copies,k6='' blank_part,
       k0 is not null and k1 is not null and k2 is not null and
       k3 is not null and k4 is not null and k5 is not null complete,
+      case when copies=1 then title_value end title_value,
+      case when copies=1 and amounts=1 then gross end gross,
+      case when copies=1 then invoice_number end invoice_number,
       case when copies=1 then opened end opened,
       case when copies=1 then due_date end due_date,
       case when copies=1 then actual_due end actual_due,
