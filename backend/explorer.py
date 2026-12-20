@@ -41,6 +41,8 @@ def overview():
         counts = {p["report"]: p for p in c}
         c.execute("select id,kind,started,ended from runs order by id desc limit 1")
         run = c.fetchone()
+        c.execute("select max(last_day) as last_day from runs where ended is not null")
+        completed = c.fetchone()["last_day"]
     reports = [
         {"id": r, "name": name, "kind": kind, "grain": GRAIN[r], **counts.get(r, {})}
         for r, (name, kind) in REPORTS.items()
@@ -48,6 +50,7 @@ def overview():
     result = {
         "reports": reports,
         "run": run,
+        "completedThrough": completed,
         "silver": {},
         "links": [],
         "quality": {},

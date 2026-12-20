@@ -107,3 +107,16 @@ section{animation:enter .3s ease-out}
 .macro strong,#checks .num{font-size:clamp(24px,2.4vw,42px);color:var(--ink)}
 .macro a:hover strong{color:var(--mint)}
 @media(max-width:740px){.totals{gap:8px}.totals strong{font-size:6vw}.totals p{font-size:12px}.river svg{height:180px}#stream{margin:0}.river label{max-width:100%}}
+
+.river g{cursor:pointer}
+.river g:hover .ribbon{opacity:.75}
+.river .progress,.river .current{opacity:0}
+.river .current{animation-play-state:paused}
+.river .inCycle .ribbon{opacity:.2}
+.river .inCycle .progress{opacity:.85;transition:stroke-dasharray .7s}
+.river .busy .current{stroke:#e4ffff;opacity:1;animation-play-state:running}
+.river .busy circle:first-of-type{fill:#fff}
+#streamActivity{min-height:1.5em}
+#explorar .range{border:none;padding:14px 0 0}
+#explorar .sources{justify-content:flex-start}
+#explorar .sources label:first-child{flex:0 1 360px}

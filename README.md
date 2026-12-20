@@ -20,4 +20,4 @@ Abra [Explorar](http://localhost:5174/#explorar/150/silver) para selecionar rela
 
 No Explorador, selecione camada e referência e aplique a pesquisa antes de clicar em Excel. O arquivo .xlsx inclui todas as páginas da seleção. Datas seguem dia/mês/ano e números usam os separadores regionais do Excel (1.234,56 em pt-BR). Valores que excedem 15 dígitos significativos são preservados como texto para evitar arredondamento. A exportação é local e pode incluir dados pessoais.
 
-Em Extrações e no Explorador, use Intervalo para consultar datas de referência de início e fim inclusivas. Alterar intervalo → Limpar remove o filtro. A consulta não altera a agenda. Os cadastros que guardam somente a versão atual ficam fora das consultas por intervalo.
+Em Extrações, use Intervalo e depois Alterar intervalo → Limpar para remover o filtro. No Explorador, ajuste De e Até e clique em Aplicar. Último mês restaura o período padrão, do primeiro dia do mês à última data disponível até o fechamento do ciclo. Os dois limites são inclusivos. A consulta não altera a agenda. Os cadastros que guardam somente a versão atual ficam fora das consultas por intervalo.

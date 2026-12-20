@@ -82,3 +82,8 @@ Exibir volumes em linhas e MiB separadamente, informação da última consulta e
 
 ## Intervalos de referência
 Em Extrações, filtrar os volumes da Bronze e a última coleta por referências disponíveis entre os limites inclusivos. Estado, tarefas e reutilização permanecem relativos ao ciclo. Excluir partições ignoradas e cadastros somente atuais. No Explorador o intervalo substitui a referência única e se aplica à paginação, comparação e Excel. O 630 usa o primeiro dia do mês e o 619 usa o fechamento. Nenhuma consulta dispara extrações. Verificação de 29/11 a 02/12/2026 no 150 com 1.405 linhas em ambas as camadas e na planilha da Silver.
+
+## Acompanhamento de carga e mês padrão
+A visão geral consulta /api/status a cada cinco segundos com a aba visível. A espessura representa o volume na consulta inicial ou atualização manual. O progresso e os workers são atualizados separadamente. Pulsos indicam trabalho ativo, sem estimar vazão. A seleção exibe o relatório, tarefas e workers.
+
+O Explorador oferece somente intervalo para dados temporais. Limitar o padrão ao último ciclo encerrado disponível na visão geral. Usar o mês da última referência disponível até esse limite, com o primeiro dia como início. Sem ciclo anterior, usar a última referência disponível. Cadastros atuais dispensam datas. Em 20/12/2026 o teste no Edge confirmou 01/12 a 19/12 no 150 e 27 workers distribuídos em 10 fontes durante a revisão. Axe e Impeccable sem ocorrências nas verificações realizadas.
