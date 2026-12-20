@@ -76,7 +76,7 @@ Pedido, produto e situação. Um ID pode aparecer em vários status. Partição 
 | `pedido_cliente` | Pedido do cliente | TEXT | 1 |
 | `dtapedido` | Data do pedido | DATE | 0 |
 | `dtaentrega` | Data de entrega | DATE | 6 |
-| `vendedor` | Vendedor | TEXT | 0 |
+| `vendedor` | Executivo | TEXT | 0 |
 | `modalidade` | Modalidade | TEXT | 20 |
 | `canal` | Canal | TEXT | 4.881 |
 | `regional` | Regional | TEXT | 1 |
@@ -148,12 +148,12 @@ Hierarquia comercial atual do cliente por loja. Partição por última versão. 
 | `leadtm` | Prazo de atendimento | DECIMAL | 0 |
 | `fracionamento lote` | Fracionamento lote | TEXT | 37 |
 | `dde` | DDE a confirmar | TEXT | 0 |
-| `vendedor_cod` | Vendedor cod | TEXT | 10 |
-| `vendedor_nome` | Vendedor nome · acesso restrito sugerido | TEXT | 10 |
+| `vendedor_cod` | Executivo cod | TEXT | 10 |
+| `vendedor_nome` | Executivo nome · acesso restrito sugerido | TEXT | 10 |
 | `gerente_cod` | Gerente cod | TEXT | 23 |
 | `gerente_nome` | Gerente nome · acesso restrito sugerido | TEXT | 23 |
-| `supervisor_cod` | Supervisor cod | TEXT | 52.231 |
-| `supervisor_nome` | Supervisor nome · acesso restrito sugerido | TEXT | 52.231 |
+| `supervisor_cod` | Coordenador cod | TEXT | 52.231 |
+| `supervisor_nome` | Coordenador nome · acesso restrito sugerido | TEXT | 52.231 |
 | `codigo_pagamento` | Código de pagamento | TEXT | 122 |
 | `descricao_pagamento` | Descrição do pagamento | TEXT | 122 |
 
@@ -423,7 +423,7 @@ Linha de venda do site. Conciliar com o 150 antes de consolidar receitas. Parti�
 | `data_emissao` | Data emissao | DATE | 0 |
 | `pedido` | Pedido | TEXT | 0 |
 | `cliente` | Cliente | TEXT | 0 |
-| `cod_vendedor` | Cod vendedor | TEXT | 1.791 |
+| `cod_vendedor` | Cod executivo | TEXT | 1.791 |
 | `produto` | Produto | TEXT | 0 |
 | `qtd` | Quantidade | DECIMAL | 0 |
 | `valor` | Valor | DECIMAL | 0 |
@@ -440,8 +440,8 @@ Meta de venda mensal. Granularidade comercial pendente de validação. Partiçã
 | `zmt_ano` | Ano | TEXT | 0 |
 | `zmt_mes` | Mes | TEXT | 0 |
 | `zmt_region` | Região | TEXT | 6 |
-| `zmt_codven` | Código de vendedor | TEXT | 0 |
-| `zmt_descve` | Descrição do vendedor · acesso restrito sugerido | TEXT | 1 |
+| `zmt_codven` | Código de executivo | TEXT | 0 |
+| `zmt_descve` | Descrição do executivo · acesso restrito sugerido | TEXT | 1 |
 | `zmt_comerc` | Classificação comercial a confirmar | TEXT | 60.836 |
 | `zmt_codprd` | Produto | TEXT | 0 |
 | `zmt_dscprd` | Descrição do produto | TEXT | 0 |

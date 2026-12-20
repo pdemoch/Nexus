@@ -213,6 +213,11 @@ def describe(k):
         "rowid_oracle",
     }:
         label += " · acesso restrito sugerido"
+    label = (
+        label.replace("Supervisor", "Coordenador")
+        .replace("Vendedor", "Executivo")
+        .replace("vendedor", "executivo")
+    )
     return label, kind
 
 

@@ -6,7 +6,7 @@ import duckdb
 from db import tx
 
 FILE = Path("/silver/nexus.duckdb")
-VERSION = "sales-v2"
+VERSION = "sales-v3"
 COLUMNS = {
     152: "Codigo|Descricao|Tipo|Unidade|Cod. Grupo|Grupo|Fabricante|Categoria|Foco|Peso|Bloqueado",
     611: "a1_filial|a1_cod|a1_loja|a1_nome|a1_cgc|segmento|regional",
@@ -15,6 +15,16 @@ COLUMNS = {
 }
 TABLES = {152: "produtos", 611: "clientes", 188: "hierarquia", 614: "fornecedores"}
 KEYS = {152: "Codigo", 611: "a1_cod,a1_loja", 188: "cod,loja", 614: "a2_cod,a2_loja"}
+HIERARCHY_SQL = """CREATE VIEW hierarquia_comercial AS
+SELECT * EXCLUDE (sem_supervisor, gerente_cod, gerente_nome, supervisor_cod, supervisor_nome, vendedor_cod, vendedor_nome),
+    nullif(gerente_cod,'') AS gerente_cod, nullif(gerente_nome,'') AS gerente_nome,
+    CASE WHEN sem_supervisor THEN nullif(gerente_cod,'') ELSE nullif(supervisor_cod,'') END AS coordenador_cod,
+    CASE WHEN sem_supervisor THEN nullif(gerente_nome,'') ELSE nullif(supervisor_nome,'') END AS coordenador_nome,
+    nullif(vendedor_cod,'') AS executivo_cod, nullif(vendedor_nome,'') AS executivo_nome,
+    sem_supervisor AND (nullif(gerente_cod,'') IS NOT NULL OR nullif(gerente_nome,'') IS NOT NULL)
+        AS coordenador_assumido_pelo_gerente
+FROM (SELECT *, nullif(supervisor_cod,'') IS NULL AND nullif(supervisor_nome,'') IS NULL
+    AS sem_supervisor FROM hierarquia)"""
 SALES_SQL = """CREATE VIEW vendas_150 AS
 SELECT
     v.filial,v.filialestfatu,v.id,v.origem,v.operacao,v.cfop,v.pedido,v.pedido_cliente,
@@ -31,14 +41,14 @@ SELECT
     h."cod grp emp" AS grupo_empresa_cod,h."grp empresa" AS grupo_empresa,
     h.leadtm,h."fracionamento lote" AS fracionamento_lote,h.dde,
     h.codigo_pagamento,h.descricao_pagamento,
-    h.gerente_cod,h.gerente_nome,h.supervisor_cod,h.supervisor_nome,
-    h.vendedor_cod AS vendedor,h.vendedor_cod,h.vendedor_nome,
+    h.gerente_cod,h.gerente_nome,h.coordenador_cod,h.coordenador_nome,
+    h.executivo_cod,h.executivo_nome,h.coordenador_assumido_pelo_gerente,
     p.Descricao AS descricao,p.Tipo AS tipo_produto,p.Unidade AS unidade,
     p."Cod. Grupo" AS grupo_produto_cod,p.Grupo AS grupo_produto,
     p.Fabricante,p.Categoria,p.Foco,p.Peso,p.Bloqueado AS produto_bloqueado,
     c.a1_nome AS nome_cliente_atual,c.segmento AS segmento_cliente_atual,
     c.regional AS regional_cliente_atual,h.regional AS regional_hierarquia_atual,
-    h.canal AS canal_hierarquia_atual,h.vendedor_cod AS vendedor_atual,
+    h.canal AS canal_hierarquia_atual,
     p.Descricao AS descricao_produto_atual,p.Tipo AS tipo_produto_atual,
     p.Unidade AS unidade_atual,p.Grupo AS grupo_atual,p.Categoria AS categoria_atual,
     p.Fabricante AS fabricante_atual,p.Bloqueado AS produto_bloqueado_atual,
@@ -47,7 +57,7 @@ SELECT
     p.Codigo IS NOT NULL AS produto_encontrado
 FROM read_parquet('/silver/150/*.parquet') v
 LEFT JOIN clientes c ON nullif(v.cliente,'')=c.a1_cod AND nullif(v.loja,'')=c.a1_loja
-LEFT JOIN hierarquia h ON nullif(v.cliente,'')=h.cod AND nullif(v.loja,'')=h.loja
+LEFT JOIN hierarquia_comercial h ON nullif(v.cliente,'')=h.cod AND nullif(v.loja,'')=h.loja
 LEFT JOIN produtos p ON nullif(v.produto,'')=p.Codigo"""
 
 
@@ -102,6 +112,7 @@ def refresh():
         ) as db:
             for report, p in src.items():
                 dimension(db, report, Path("/bronze") / p["path"], p["rows_count"])
+            db.execute(HIERARCHY_SQL)
             db.execute(SALES_SQL)
             db.execute("create table versao as select ? as token", [token])
         if sources() != src:

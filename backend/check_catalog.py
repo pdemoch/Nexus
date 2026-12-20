@@ -42,12 +42,16 @@ def check():
             left join hierarquia h on nullif(v.cliente,'')=h.cod and nullif(v.loja,'')=h.loja
             left join produtos p on nullif(v.produto,'')=p.Codigo
             where (v.descricao,v.razaosocial,v.cgc,v.segmento,v.canal,v.regional,v.modalidade,
-                   v.uf,v.municipio,v.gerente_cod,v.gerente_nome,v.supervisor_cod,v.supervisor_nome,
-                   v.vendedor,v.vendedor_cod,v.vendedor_nome)
+                   v.uf,v.municipio,v.gerente_cod,v.gerente_nome,v.coordenador_cod,v.coordenador_nome,
+                   v.executivo_cod,v.executivo_nome)
             is distinct from
                   (p.Descricao,c.a1_nome,c.a1_cgc,c.segmento,h.canal,h.regional,h.modalidade,
-                   h.estado,h.municipio,h.gerente_cod,h.gerente_nome,h.supervisor_cod,h.supervisor_nome,
-                   h.vendedor_cod,h.vendedor_cod,h.vendedor_nome)""").fetchone()[0]
+                   h.estado,h.municipio,nullif(h.gerente_cod,''),nullif(h.gerente_nome,''),
+                   case when coalesce(nullif(h.supervisor_cod,''),nullif(h.supervisor_nome,'')) is null
+                       then nullif(h.gerente_cod,'') else nullif(h.supervisor_cod,'') end,
+                   case when coalesce(nullif(h.supervisor_cod,''),nullif(h.supervisor_nome,'')) is null
+                       then nullif(h.gerente_nome,'') else nullif(h.supervisor_nome,'') end,
+                   nullif(h.vendedor_cod,''),nullif(h.vendedor_nome,''))""").fetchone()[0]
         if mismatches:
             raise ValueError("catalog_mismatch")
         counts = db.execute("""select count(*),count(*) filter(where bonificacao),
