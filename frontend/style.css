@@ -42,7 +42,7 @@ button:disabled{opacity:.7;cursor:wait}
 #percent{position:absolute;inset:54% 0 auto;text-align:center;text-shadow:0 2px 5px #000;font-size:clamp(19px,2vw,29px)}
 .cycle{padding:16px 6%}
 #notice{color:var(--mint);font-weight:750;display:block;margin-bottom:10px}
-#dates,#estimate,.crumb,.foot,#workerInfo,#disk p,code,th{color:var(--muted)}
+#cycleDates,#estimate,.crumb,.foot,#workerInfo,#disk p,code,th{color:var(--muted)}
 #count{margin-top:24px;font-size:18px;font-weight:750}
 #estimate{margin-top:4px}
 .side{padding:8px 0 8px 32px;border-left:1px solid #305061}

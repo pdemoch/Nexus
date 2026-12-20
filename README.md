@@ -19,3 +19,5 @@ Execute `docker compose exec worker python -m unittest` para validar o calendár
 Abra [Explorar](http://localhost:5174/#explorar/150/silver) para selecionar relatório e referência. Consulte o [mapa](http://localhost:5174/#mapa) e a [qualidade](http://localhost:5174/#qualidade). O serviço silver-reports complementa silver com 12 fontes. Para reconciliar essas fontes por dia, execute `docker compose run --rm --no-deps -T silver python check_reports.py` após a sincronização.
 
 No Explorador, selecione camada e referência e aplique a pesquisa antes de clicar em Excel. O arquivo .xlsx inclui todas as páginas da seleção. Datas seguem dia/mês/ano e números usam os separadores regionais do Excel (1.234,56 em pt-BR). Valores que excedem 15 dígitos significativos são preservados como texto para evitar arredondamento. A exportação é local e pode incluir dados pessoais.
+
+Em Extrações e no Explorador, use Intervalo para consultar datas de referência de início e fim inclusivas. Alterar intervalo → Limpar remove o filtro. A consulta não altera a agenda. Os cadastros que guardam somente a versão atual ficam fora das consultas por intervalo.

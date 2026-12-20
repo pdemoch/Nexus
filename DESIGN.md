@@ -13,3 +13,5 @@ A marca conecta três pontos. No grafo, cada feixe representa uma única ligaç�
 A abertura apresenta os totais de Bronze e Silver e um fluxo por fonte, sem catálogo. A espessura varia com a raiz quadrada das linhas da Bronze. A velocidade é ilustrativa. O seletor destaca uma fonte. No grafo, o raio adicional do halo varia com a raiz cúbica do volume relativo à maior tabela da Silver. O total exato e a participação aparecem ao selecionar o nó. Preservar acesso por teclado em janelas baixas sem exibir a barra lateral de rolagem.
 
 Validação da visão geral no Edge em 20/12/2026. Seletor do 619 com 5.437.125 linhas em cada camada, reconciliação de 17 fontes, teclado e redução de movimento verificados. Impeccable sem achados e axe sem violações detectadas nas cinco telas, largura estreita, vazio e erro.
+
+Filtros de data em Intervalo → De / Até → Aplicar. Alterar intervalo → Limpar restaura a consulta anterior por referência. No Explorador, separar seleção da fonte e pesquisa. Campos e comparação ficam em Análise. Edge e axe sem violações nas telas testadas, incluindo filtros aplicados, largura estreita, vazio, erro e movimento reduzido. Impeccable sem achados.

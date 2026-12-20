@@ -79,3 +79,6 @@ POST /api/engineering/excel recebe os mesmos parâmetros da página, ignora pagi
 
 ## Visão geral e qualidade por fonte
 Exibir volumes em linhas e MiB separadamente, informação da última consulta e estado da carga. Não somar as duas camadas como dados únicos. A tela de qualidade compara as contagens de todas as fontes, indica diferenças e mostra o número de relações e hipóteses por tabela. O indicador de datas inválidas considera somente fontes com verificação disponível. Contagem igual não garante conteúdo igual. As regras específicas do 150 ficam em uma seção expansível.
+
+## Intervalos de referência
+Em Extrações, filtrar os volumes da Bronze e a última coleta por referências disponíveis entre os limites inclusivos. Estado, tarefas e reutilização permanecem relativos ao ciclo. Excluir partições ignoradas e cadastros somente atuais. No Explorador o intervalo substitui a referência única e se aplica à paginação, comparação e Excel. O 630 usa o primeiro dia do mês e o 619 usa o fechamento. Nenhuma consulta dispara extrações. Verificação de 29/11 a 02/12/2026 no 150 com 1.405 linhas em ambas as camadas e na planilha da Silver.

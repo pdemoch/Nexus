@@ -58,3 +58,20 @@ main :is(.actions,.line) button:enabled:active,#reload:enabled:active{transform:
 #steps a{transition:color .18s,background .22s,transform .22s}
 #steps a:hover svg{transform:translateX(2px)}
 @media(prefers-reduced-motion:reduce){body *{animation:none!important;transition:none!important}}
+
+.filters,.sources,.range,.tools{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+.filters{margin:20px 0 16px}
+.sources label,.range label{display:grid;gap:6px;min-width:0;color:var(--soft);font-size:14px}
+.sources label:first-child{flex:1 1 260px}
+.range{padding:14px 0;border-bottom:1px solid var(--line)}
+.range[hidden],#analysisTools[hidden],#single[hidden],#dates[hidden]{display:none}
+.range input{width:auto;color:var(--ink)}
+.range button:first-of-type{background:var(--mint);color:#061623;font-weight:700}
+#rangeInfo{color:var(--mint);margin:12px 0}
+.tools{border-top:1px solid var(--line);padding-top:16px}
+#analysisTools{justify-content:flex-end;margin-top:12px}
+#column{width:175px}
+#find{min-width:0}
+#dates[aria-expanded=true],#analysisToggle[aria-expanded=true]{color:var(--mint);border-color:currentColor}
+.filters input{flex:1 1 180px}
+@media(max-width:640px){.range label,.sources label{max-width:100%}.filters>*{max-width:100%}}

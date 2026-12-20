@@ -5,11 +5,30 @@ const time=s=>new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',d
 const kinds={closing:'Fim do mês',day:'Por dia',month:'Por mês',daily:'Última do dia',current:'Somente atual'}
 const bytes=n=>n<1024?n+' B':n<1048576?fmt(Math.round(n/1024))+' KiB':fmt(+(n/1048576).toFixed(2))+' MiB'
 let data,loading=false,selected=0
+let volumes=null,requestId=0
+setupRange(async(start,end)=>{
+ const seq=++requestId
+ const info=$('#rangeInfo')
+ volumes=start?new Map():null
+ if(data)draw(data)
+ if(!start)return
+ const prefix=info.textContent
+ info.textContent+='Consultando referências…'
+ try{
+   const res=await fetch('/api/engineering/volumes?start='+start+'&end='+end,{headers:{'X-Nexus':'desktop'}})
+   if(!res.ok)throw Error()
+   const result=await res.json()
+   if(seq!==requestId)return
+   volumes=new Map(result.map(x=>[x.report,x]))
+   info.textContent=prefix+fmt(result.reduce((sum,x)=>sum+x.rows,0))+' linhas na Bronze. Linhas e última coleta por referência. Progresso do ciclo completo.'
+   if(data)draw(data)
+ }catch{if(seq===requestId)info.textContent=prefix+'Falha na consulta. Aplique novamente.'}
+})
 function filter(){
   const term=$('input').value.trim().toLowerCase()
   let count=0
   for(const row of $('tbody').rows){
-    row.hidden=!row.cells[0].textContent.toLowerCase().includes(term)||!!$('select').value&&row.cells[2].textContent!==$('select').value
+    row.hidden=!!volumes&&!volumes.has(Number(row.dataset.report))||!row.cells[0].textContent.toLowerCase().includes(term)||!!$('select').value&&row.cells[2].textContent!==$('select').value
     if(!row.hidden) count++
   }
   $('#empty').hidden=!!count
@@ -47,7 +66,7 @@ function draw({reports,control:c,run:r,workers=[],eta}){
   $('#orbit').style.strokeDasharray=pct+' 100'
   $('#level').style.transform='translateY('+(pct===0?284:pct===100?-2:267-2.56*pct)+'px)'
   $('#title').textContent=({rolling:'Atualização',daily:'Revisão diária',weekly:'Revisão semanal',history:'Carga completa'})[r?.kind]||'Carga inicial'
-  $('#dates').textContent=r?date(r.first_day)+' — '+date(r.last_day):'Desde 01/01/2021'
+  $('#cycleDates').textContent=r?date(r.first_day)+' — '+date(r.last_day):'Desde 01/01/2021'
   $('#count').textContent=fmt(done)+' de '+fmt(total)+' tarefas concluídas'
   $('#estimate').textContent=!c.enabled||!c.alive||!r||r.ended?'':eta>0?'Término estimado em '+time(new Date(Date.now()+eta*1000)):'Calculando previsão…'
   $('#capacity').textContent=sum('busy')+' / '+c.slots
@@ -70,7 +89,9 @@ function draw({reports,control:c,run:r,workers=[],eta}){
         $('dialog').showModal()
       }
     }
-    const values=[kinds[x.kind],state,fmt(x.done||0)+' / '+fmt(x.total||0),fmt(x.rows??'—'),fmt(x.reused||0),x.latest?time(x.latest):'—']
+    row.dataset.report=x.id
+    const scope=volumes?.get(x.id)||x
+    const values=[kinds[x.kind],state,fmt(x.done||0)+' / '+fmt(x.total||0),fmt(scope.rows??'—'),fmt(x.reused||0),scope.latest?time(scope.latest):'—']
     values.forEach((v,j)=>{
       const cell=row.cells[j+1]
       if(cell.innerHTML!==v){
@@ -86,7 +107,8 @@ function detail(){
   const x=data.reports.find(r=>r.id===Number($('dialog').dataset.id))
   $('#code').textContent='Relatório '+x.id
   $('#detailTitle').textContent=x.name
-  const lines=[['Retenção',kinds[x.kind]],['Tarefas concluídas',fmt(x.done||0)+' de '+fmt(x.total||0)],['Linhas',fmt(x.rows||0)],['Volume na Bronze',bytes(x.bytes||0)],['Arquivos reutilizados',fmt(x.reused||0)],['Volume mantido',bytes(x.saved||0)],['Falhas',x.failed||0]]
+  const scope=volumes?.get(x.id)||x
+  const lines=[['Retenção',kinds[x.kind]],['Tarefas concluídas',fmt(x.done||0)+' de '+fmt(x.total||0)],[volumes?'Linhas no intervalo':'Linhas',fmt(scope.rows||0)],['Volume na Bronze',bytes(scope.bytes||0)],['Arquivos reutilizados',fmt(x.reused||0)],['Volume mantido',bytes(x.saved||0)],['Falhas',x.failed||0]]
   $('#detail').innerHTML=lines.map(([name,value])=>'<p class="line">'+name+'<strong>'+value+'</strong></p>').join('')+data.workers.filter(w=>w.report===x.id).map(w=>'<p>Worker '+w.worker+' · '+workerText(w)+'</p>').join('')
 }
 async function storage(){

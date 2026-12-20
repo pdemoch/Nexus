@@ -2,6 +2,7 @@
 
 import gzip
 import json
+from datetime import date
 from pathlib import Path
 from threading import Lock
 from time import monotonic
@@ -155,6 +156,7 @@ class Page(BaseModel):
     report: int
     layer: Literal["bronze", "silver"]
     period: str = Field(max_length=12)
+    end: date | None = None
     page: int = Field(0, ge=0, le=100000)
     sort: int = Field(-1, ge=-1, le=200)
     desc: bool = False
@@ -166,48 +168,107 @@ def quote(name):
     return '"' + name.replace('"', '""') + '"'
 
 
-def read_page(p, output=None):
-    r = p.report
+def check_range(start, end):
+    if start > end:
+        raise HTTPException(422, "Intervalo invertido")
+
+
+@router.get("/volumes")
+def volumes(start: date, end: date):
+    check_range(start, end)
     with tx() as c:
         c.execute(
-            "select path,rows_count from partitions where report=%s and period=%s",
-            (r, p.period),
+            """
+            select p.report, sum(p.rows_count) as rows, sum(p.bytes) as bytes,
+                   max(p.captured) as latest
+            from partitions p join tasks t on t.id=p.task
+            where t.status!='skipped' and p.period <> 'current'
+            and (case when length(p.period)=7 then p.period||'-01' else p.period end)
+            between %s and %s group by p.report
+        """,
+            (start.isoformat(), end.isoformat()),
         )
-        part = c.fetchone()
-    if not part:
+        return c.fetchall()
+
+
+def partitions(p):
+    with tx() as c:
+        if p.end:
+            try:
+                start = date.fromisoformat(p.period)
+            except ValueError as exc:
+                raise HTTPException(422) from exc
+            check_range(start, p.end)
+            if REPORTS[p.report][1] == "current":
+                raise HTTPException(422)
+            c.execute(
+                """
+                select p.period,p.path,p.rows_count from partitions p join tasks t on t.id=p.task where p.report=%s and t.status!='skipped'
+                and (case when length(p.period)=7 then p.period||'-01' else p.period end)
+                between %s and %s order by p.period
+            """,
+                (p.report, start.isoformat(), p.end.isoformat()),
+            )
+        else:
+            c.execute(
+                "select period,path,rows_count from partitions where report=%s and period=%s",
+                (p.report, p.period),
+            )
+        return c.fetchall()
+
+
+def read_page(p, output=None):
+    r = p.report
+    parts = partitions(p)
+    empty = {"fields": [], "rows": [], "total": 0}
+    if not parts:
+        if p.end:
+            return empty
         raise HTTPException(404)
     args = []
     if p.layer == "bronze":
-        if not part["rows_count"]:
-            return {"fields": [], "rows": [], "total": 0}
-        path = "/bronze/" + part["path"]
-        with gzip.open(path) as f:
+        files = {"/bronze/" + x["path"]: x["period"] for x in parts if x["rows_count"]}
+        if not files:
+            return empty
+        with gzip.open(next(iter(files))) as f:
             first = next(ijson.items(f, "item"))
         cols = {k: "VARCHAR" for k in first}
         db = duckdb.connect(config=CONFIG)
     else:
+        refs = [x["period"] + ("-01" if r == 630 else "") for x in parts]
         if r in SCHEMA:
-            path = FILE.parent / str(r) / (p.period[:7] + ".parquet")
-            if not path.exists():
+            paths = sorted(
+                {str(FILE.parent / str(r) / (ref[:7] + ".parquet")) for ref in refs}
+            )
+            if not all(Path(path).exists() for path in paths):
                 raise HTTPException(404)
             db = duckdb.connect(config=CONFIG)
-            source = "select *,row_number() over () as posicao_origem from read_parquet(?) where referencia=?::date"
-            args = [str(path), p.period + "-01" if r == 630 else p.period]
+            source = "select *,row_number() over () as posicao_origem from read_parquet(?) where referencia in (select unnest(?::date[]))"
+            args = [paths, refs]
         elif r not in VIEWS or not FILE.exists():
             raise HTTPException(404)
         else:
             db = duckdb.connect(str(FILE), read_only=True, config=CONFIG)
             source = "select * from " + VIEWS[r]
         if r == 150:
-            source += " where referencia=?::date"
-            args = [p.period]
+            source += " where referencia in (select unnest(?::date[]))"
+            args = [refs]
     with db:
         if p.layer == "bronze":
-            db.read_json(
-                path, format="array", columns=cols, maximum_object_size=1048576
-            ).create_view("raw_source")
-            source = "select *,row_number() over () as ordinality from raw_source"
-            args = []
+            if p.end:
+                source = """select * exclude(filename), row_number() over () as ordinality
+                    from read_json(?, format='array', columns=?,filename=true)
+                    join (select unnest(?) as filename, unnest(?) as referencia_bronze)
+                    using(filename)"""
+                args = [list(files), cols, list(files), list(files.values())]
+            else:
+                db.read_json(
+                    next(iter(files)),
+                    format="array",
+                    columns=cols,
+                    maximum_object_size=1048576,
+                ).create_view("raw_source")
+                source = "select *,row_number() over () as ordinality from raw_source"
         meta = db.execute(f"select * from ({source}) a limit 0", args).description
         names = [quote(m[0]) for m in meta]
         if max(p.sort, p.column) >= len(names):
@@ -307,7 +368,8 @@ def excel(p: Page):
         if not output.exists():
             raise HTTPException(404)
         return FileResponse(
-            output, filename=f"Nexus-{p.report}-{p.layer}-{p.period}.xlsx",
+            output,
+            filename=f"Nexus-{p.report}-{p.layer}-{p.period}{'-a-' + str(p.end) if p.end else ''}.xlsx",
             headers={"Cache-Control": "no-store"},
             background=BackgroundTask(temp.cleanup),
         )

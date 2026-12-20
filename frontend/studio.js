@@ -9,7 +9,7 @@ const jump=(id,layer,text)=>'<button class="link" data-open="'+id+'" data-layer=
 const pages={inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Qualidade'}
 let data,route,serial=0,periods=[],page=0,sort=-1,desc=false,fieldMode=false,compare=false,selected=150
 async function api(path,body){
-  const res=await fetch('/api/engineering/'+path,{method:body?'POST':'GET',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:body?JSON.stringify(body):null,cache:'no-store',signal:AbortSignal.timeout(30000)})
+  const res=await fetch('/api/engineering/'+path,{method:body?'POST':'GET',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:body?JSON.stringify(body):null,cache:'no-store',signal:AbortSignal.timeout(180000)})
   if(!res.ok)throw Error()
   return res.json()
 }
@@ -67,7 +67,7 @@ $('#excel').onclick=async()=>{
    const url=URL.createObjectURL(await response.blob())
    const link=document.createElement('a')
    link.href=url
-   link.download=['Nexus',arg.report,arg.layer,arg.period].join('-')+'.xlsx'
+   link.download=['Nexus',arg.report,arg.layer,arg.period+(arg.end?'-a-'+arg.end:'')].join('-')+'.xlsx'
    link.click()
    setTimeout(()=>URL.revokeObjectURL(url),60000)
    $('#downloadStatus').textContent='Download iniciado · '+arg.report
@@ -80,7 +80,23 @@ function resetSearch(){
  $('#term').value=''
  $('#column').innerHTML='<option value="-1">Todos os campos</option>'
 }
+let interval=null,changing=false
+setupRange((start,end)=>{
+ interval=start?{period:start,end}:null
+ $('#single').hidden=!!start
+ if(start)$('#rangeInfo').textContent+='Referências disponíveis, incluindo os dois limites.'
+ if(!changing){resetSearch();records()}
+})
+$('#analysisToggle').onclick=()=>{
+ const tools=$('#analysisTools')
+ tools.hidden=!tools.hidden
+ $('#analysisToggle').setAttribute('aria-expanded',!tools.hidden)
+}
 async function explore(id,layer){
+ changing=true
+ $('#dateRange').reset()
+ changing=false
+ $('#dates').hidden=true
  const seq=++serial
  resetSearch()
  $('#records').replaceChildren()
@@ -99,6 +115,12 @@ async function explore(id,layer){
    const available=await api('periods/'+id)
    if(seq!==serial)return
    periods=available
+   $('#dates').hidden=!available.length||available[0].period==='current'
+   const day=s=>s.length===7?s+'-01':s
+   if(!$('#dates').hidden){
+     $('#startDate').defaultValue=day(available[0].period)
+     $('#endDate').defaultValue=day(available[0].period)
+   }
    $('#period').innerHTML=periods.map(p=>'<option value="'+esc(p.period)+'">'+(p.period==='current'?'Atual':p.period.split('-').reverse().join('/'))+' · '+fmt(p.rows_count)+'</option>').join('')
    const last=periods.find(p=>p.rows_count)
    if(last)$('#period').value=last.period
@@ -109,16 +131,16 @@ async function explore(id,layer){
 async function records(){
  const seq=++serial
  clearExport()
- const report=Number($('#report').value),layer=$('#layer').value,period=$('#period').value
+ const report=Number($('#report').value),layer=$('#layer').value,period=interval?.period||$('#period').value,end=interval?.end
  $('#records').replaceChildren()
  $('#comparison').replaceChildren()
  $('#prev').disabled=$('#next').disabled=true
  $('#notice').textContent=''
  $('#count').textContent=period?'Consultando…':'Sem partições disponíveis.'
  if(!period)return
- const arg={report,layer,period,page,sort,desc,query:$('#term').value.trim(),column:Number($('#column').value)}
+ const arg={report,layer,period,end,page,sort,desc,query:$('#term').value.trim(),column:Number($('#column').value)}
  try{
-   const [res,other,clean]=await Promise.all([api('page',arg),compare?api('page',{report,period,layer:layer==='silver'?'bronze':'silver'}):null,compare&&arg.query?api('page',{report,period,layer}):null])
+   const [res,other,clean]=await Promise.all([api('page',arg),compare?api('page',{report,period,end,layer:layer==='silver'?'bronze':'silver'}):null,compare&&arg.query?api('page',{report,period,end,layer}):null])
    if(seq!==serial)return
    if(res.total){exportArgs=arg;$('#excel').disabled=downloading}
    if(other){
@@ -130,7 +152,7 @@ async function records(){
        return f?[esc(f.type),fmt(f.blank)]:['—','—']
      })])
      $('#comparison').innerHTML=pair.map((v,i)=>'<article class="panel"><small>'+(i?'Silver':'Bronze')+'</small><h2>'+fmt(v.total)+' linhas</h2><p>'+v.fields.length+' campos de leitura · '+(i?'Transformação local':'Origem Gobi')+'</p></article>').join('')+
-       '<details><summary>Comparar campos da referência inteira</summary><p>A Bronze é lida como texto para preservar códigos. A posição no arquivo é indicada por ordinality. O traço indica campo ausente.</p>'+table(['Campo','Bronze','Vazios','Silver','Vazios'],rows,'Comparação por campo')+'</details>'
+       '<details><summary>Comparar campos do período inteiro</summary><p>A Bronze é lida como texto para preservar códigos. A posição no arquivo é indicada por ordinality. O traço indica campo ausente.</p>'+table(['Campo','Bronze','Vazios','Silver','Vazios'],rows,'Comparação por campo')+'</details>'
    }
    $('#column').innerHTML='<option value="-1">Todos os campos</option>'+res.fields.map((f,i)=>'<option value="'+i+'">'+esc(f.name)+'</option>').join('')
    $('#column').value=arg.column
