@@ -192,6 +192,8 @@ def coverage(state):
             entry["invalidDates"] = db.execute(
                 f"select {expr} from read_parquet(?)", [path]
             ).fetchone()[0]
+        from relationships import enrich
+        enrich(db, state)
     save(state)
 
 

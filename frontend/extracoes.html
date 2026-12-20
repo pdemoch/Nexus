@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nexus · Extrações</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"><script defer src="app.js"></script></head>
-<body><header>
-<div class="brand"><svg viewBox="0 0 44 40" width="44" aria-hidden="true"><path fill="#62f9dd" d="M1 34 10 5h9L10 34zm13 0 6-19 7 10-3 9Z"/><path fill="#659aff" d="M13 5h10l10 16-4 13zM34 5h9l-8 25-6-10z"/></svg>NEXUS</div>
-<a class="crumb" href="/">← Engenharia de dados</a><a href="http://127.0.0.1:3000/d/nexus-bronze" target="_blank" rel="noopener">Grafana ↗</a></header>
+<title>Nexus · Extrações</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><script defer src="app.js"></script></head>
+<body>
 <main><div class="line"><div><small>Gobi &nbsp; / &nbsp; Bronze</small><h1>Extrações</h1></div>
 <div class="actions"><button id="scheduler" role="switch" aria-label="Extração programada a cada 30 minutos" aria-describedby="schedule" aria-checked="false" disabled><span>Agenda</span></button><button hidden id="retry">Repetir falhas</button><button id="toggle" disabled>Aguarde</button></div></div>
 <section class="hero" aria-label="Progresso da extração">

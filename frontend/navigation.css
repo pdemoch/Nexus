@@ -1,0 +1,33 @@
+:root{--rail:260px;--soft:#abbed0}
+aside{position:fixed;inset:0 auto 0 0;width:var(--rail);padding:34px 18px 24px;border-right:1px solid var(--line);background:#091623;display:flex;flex-direction:column;transition:width .25s;z-index:2}
+.brand,#steps a,.graf{display:flex;align-items:center;gap:12px}
+.brand{font:720 20px unbounded;letter-spacing:.055em;padding-left:4px}
+#steps{margin-top:8px;display:grid;gap:9px}
+aside a{margin:0;color:inherit;text-decoration:none}
+#steps a,.graf{padding:14px;border-radius:10px;color:var(--soft);font-weight:700;white-space:nowrap}
+#steps svg{width:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.graf{margin-top:auto;justify-content:space-between}
+#steps [aria-current],#steps a:hover,.graf:hover{background:#103338;color:var(--mint)}
+#collapse{position:absolute;right:-14px;top:75px;border-radius:50%;width:30px;padding:0;height:30px;font-size:20px}
+.mini{--rail:84px}
+.mini aside span{display:none}
+main{margin-left:var(--rail);padding:36px clamp(24px,4vw,72px) 70px;transition:margin .25s;min-width:0}
+
+#group{margin-top:56px;display:flex;align-items:center;gap:9px;width:100%;padding:12px 8px;font-size:14px;font-weight:750;background:transparent;border:0;color:var(--ink)}
+#group svg{width:20px;flex:none;stroke:var(--mint);stroke-width:1.6;fill:none}
+#group:after{content:'⌄';margin-left:auto}
+#group[aria-expanded=false]:after{transform:rotate(-90deg)}
+#steps[hidden]{display:none}
+#steps{overflow:auto;max-height:calc(100dvh - 245px)}
+.mini #group:after{display:none}
+.mini #group{justify-content:center}
+@media(max-width:980px){
+:root{--rail:84px}aside span,#collapse,#group:after{display:none}#group{justify-content:center}
+}
+@media(max-width:640px){
+aside{position:static;width:100%;padding:8px;flex-direction:row;align-items:center;justify-content:space-between}
+aside [role=navigation],#steps{display:flex;gap:0;align-items:center;margin:0}
+#group,#steps a{margin:0;padding:8px;width:auto}
+.graf{display:none}main{margin:0;padding:20px 12px}
+}
+@media(prefers-reduced-motion:reduce){aside,main{transition:none}}
