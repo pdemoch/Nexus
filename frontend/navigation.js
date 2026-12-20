@@ -1,7 +1,12 @@
 {
 const $=s=>document.querySelector(s)
 document.body.insertAdjacentHTML('afterbegin', `<aside>
-<div class="brand"><svg width="38" viewBox="0 0 44 40" aria-hidden="true"><path fill="#62f9dd" d="M1 34 10 5h9L10 34zm13 0 6-19 7 10-3 9Z"/><path fill="#659aff" d="M13 5h10l10 16-4 13zM34 5h9l-8 25-6-10z"/></svg><span>NEXUS</span></div>
+<div class="brand"><svg width="48" viewBox="0 0 56 52" aria-hidden="true">
+<defs><linearGradient id="stream" x2="1" y2=".6"><stop stop-color="#74fff0"/><stop offset=".5" stop-color="#52caff"/><stop offset="1" stop-color="#a298ff"/></linearGradient></defs>
+<g fill="none" stroke="url(#stream)" stroke-linecap="round" stroke-width="5">
+<path d="M9 37V15C9 5 19 4 25 14L34 30Q45 50 49 35V15"/>
+<path d="M9 37Q12 50 23 32L34 14Q45 -2 49 15" stroke-width="3"/>
+</g><g fill="#80fff0" stroke="#091623" stroke-width="2"><circle cx="9" cy="37" r="6"/><circle cx="49" cy="15" r="6"/><circle cx="28.5" cy="22" r="5"/></g></svg><span>nexus</span></div>
 <button id="collapse" aria-label="Recolher menu" aria-expanded="true">‹</button>
 <div role="navigation" aria-label="Navegação principal">
 <button id="group" aria-label="Engenharia de dados" title="Engenharia de dados" aria-controls="steps" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 7 12 2 22 7 12 12Z M2 12 12 17 22 12 M2 17 12 22 22 17"/></svg><span>Engenharia de dados</span></button><div id="steps">

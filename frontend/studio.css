@@ -1,6 +1,6 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#f0f7ff;--soft:#abbed0;--line:#24394b;--mint:#69f6d6;--card:#0c1c29;--rail:220px}
-body{margin:0;background:#06101a;color:var(--ink);font:550 15px/1.52 manrope,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:#06101a;color:var(--ink);font:550 15px/1.52 Outfit,sans-serif;font-variant-numeric:tabular-nums}
 [hidden]{display:none!important}
 a{color:inherit;text-decoration:none}
 .actions,.line,header{display:flex;align-items:center;gap:12px}
@@ -8,7 +8,7 @@ header,.line{justify-content:space-between;flex-wrap:wrap}
 header{margin-bottom:28px}
 .actions{flex-wrap:wrap}
 h1,h2,h3,p{margin:0}
-h1,h2,h3,.num{font-family:unbounded,sans-serif;letter-spacing:-.025em;font-weight:520}
+h1,h2,h3,.num{font-family:Oxanium,sans-serif;letter-spacing:-.025em;font-weight:650}
 h1{font-size:clamp(28px,3vw,40px);margin-top:5px}
 h2{font-size:20px}
 h3{font-size:17px}
@@ -62,16 +62,16 @@ summary{color:var(--mint);cursor:pointer;padding-block:6px}
 #scene{position:absolute;top:50%;left:50%;width:1100px;height:560px;transform-origin:center}
 #scene svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 
-@keyframes wire{to{stroke-dashoffset:-26}}
+
 #scene g:focus{outline:none}
 #scene g{cursor:pointer;pointer-events:stroke}
-#scene path{stroke:#496979;stroke-width:2;fill:none}
+#scene path{stroke:url(#flux);stroke-opacity:.67;stroke-width:1.5;fill:none}
 #scene .hit{stroke:transparent;stroke-width:20}
 #scene g:is(:hover,:focus) .strand{stroke:#ffcc89;stroke-width:5}
-#scene [aria-pressed=true] .strand{stroke:var(--mint);stroke-dasharray:8 5;animation:wire 1.5s linear infinite}
+#scene [aria-pressed=true] .strand{stroke:var(--mint);stroke-opacity:1;stroke-width:2.6}
 #canvas{height:clamp(440px,60vh,655px);background:radial-gradient(ellipse at 38% 48%,#11334b70,transparent 65%),radial-gradient(#254260 1px,transparent 1px) 0 0/31px 37px,#06101d}
-.node{position:absolute;margin:-29px;padding:0;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 32% 20%,#28577b,#0b2037 75%);border-color:#6093c8;font:550 14px unbounded}
-.node span{position:absolute;top:63px;left:50%;transform:translateX(-50%);width:155px;font:700 14px/1.2 manrope;color:var(--ink);text-shadow:0 1px 4px #000}
+.node{position:absolute;margin:-29px;padding:0;width:58px;height:58px;border-radius:50%;background:radial-gradient(circle at 32% 20%,#28577b,#0b2037 75%);border-color:#6093c8;font:550 14px Oxanium}
+.node span{position:absolute;top:63px;left:50%;transform:translateX(-50%);width:155px;font:700 14px/1.2 Outfit;color:var(--ink);text-shadow:0 1px 4px #000}
 .node.related{border-color:var(--mint);border-width:2px}
 .node[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:5px}
 #inspect{padding:18px 0;overflow-wrap:anywhere}
@@ -83,3 +83,24 @@ section{animation:enter .3s ease-out}
 @media(max-width:940px){#flow{grid-template-columns:1fr;gap:12px}.layer{min-height:0}.bridge{display:none}.layer header{margin:0}.stack{height:52px}}
 @media(max-width:640px){.actions>*{max-width:100%}#stamp{display:none}#flow{margin-bottom:16px}}
 @media(prefers-reduced-motion:reduce){*,*::before{transition:none!important;animation:none!important}}
+
+#canvas{isolation:isolate;background:radial-gradient(ellipse at 33% 50%,#113d6380,transparent 53%),radial-gradient(ellipse at 72% 54%,#372e786e,transparent 54%),#050d21}
+#canvas:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(#b4caff70 .7px,transparent 1.4px) 0 0/79px 83px,radial-gradient(#7ebcff50 .8px,transparent 1.2px) 0 0/47px 59px;mask-image:radial-gradient(ellipse,black,transparent 78%)}
+#scene .filament{pointer-events:none;stroke-width:.85;stroke-opacity:.24;animation:tide 5s ease-in-out infinite alternate}
+@keyframes tide{to{stroke-opacity:.06}}
+#scene [aria-pressed=true] .filament{stroke:#7eeaff;stroke-opacity:.58}
+#scene .node{isolation:isolate}
+#scene .node:after{z-index:-1;inset:-38px;border:0;background:radial-gradient(circle,hsl(var(--hue) 100% 68% / .34),transparent 68%)}
+#scene .signal{fill:#c7eaff;animation:travel linear infinite;pointer-events:none}
+#scene g[aria-pressed=true] .signal{fill:#fff;r:4px}
+@keyframes travel{from{offset-distance:0%}to{offset-distance:100%}}
+#scene .node{border:1px solid hsl(var(--hue) 95% 78%);background:radial-gradient(circle at 34% 20%,hsl(var(--hue) 83% 50% / .5),transparent 65%),#071530;font-weight:700;font-size:16px}
+#scene .node:before,#scene .node:after{content:'';position:absolute;inset:-7px;border:1px solid hsl(var(--hue) 90% 74% / .42);border-radius:48% 52% 57% 43% / 42% 49% 51% 58%;animation:orbit 8s var(--delay) linear infinite;pointer-events:none}
+#scene .node:after{inset:-38px;border:0;animation:tideNode 3s ease-in-out infinite alternate}
+#scene .node[aria-pressed=true]{background:radial-gradient(circle at 30% 25%,white,#74fae0 54%,#61b2ff);color:#061638;outline:none}
+#scene .node:focus-visible{outline:3px solid #ffc979;outline-offset:3px}
+#scene .node span{top:65px;pointer-events:none}
+#scene .node:hover:before{border-color:white}
+@keyframes tideNode{to{opacity:.35}}
+@keyframes orbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.signal{display:none}}

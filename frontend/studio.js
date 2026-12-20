@@ -42,7 +42,33 @@ document.addEventListener('click',e=>{
  if(!btn)return
  location.hash='explorar/'+btn.dataset.open+'/'+btn.dataset.layer
 })
+let exportArgs,downloading=false
+function clearExport(){
+ exportArgs=null
+ $('#excel').disabled=true
+ if(!downloading)$('#downloadStatus').textContent=''
+}
+$('#excel').onclick=async()=>{
+ if(!exportArgs||downloading)return
+ const arg=exportArgs
+ downloading=true
+ $('#excel').disabled=true
+ $('#downloadStatus').textContent='Preparando planilha…'
+ try{
+   const response=await fetch('/api/engineering/excel',{method:'POST',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:JSON.stringify(arg)})
+   if(!response.ok)throw Error()
+   const url=URL.createObjectURL(await response.blob())
+   const link=document.createElement('a')
+   link.href=url
+   link.download=['Nexus',arg.report,arg.layer,arg.period].join('-')+'.xlsx'
+   link.click()
+   setTimeout(()=>URL.revokeObjectURL(url),60000)
+   $('#downloadStatus').textContent='Download iniciado · '+arg.report
+ }catch{$('#downloadStatus').textContent='Falha ao exportar. Tente novamente.'}
+ finally{downloading=false;$('#excel').disabled=!exportArgs}
+}
 function resetSearch(){
+ clearExport()
  page=0;sort=-1;desc=false
  $('#term').value=''
  $('#column').innerHTML='<option value="-1">Todos os campos</option>'
@@ -75,6 +101,7 @@ async function explore(id,layer){
 }
 async function records(){
  const seq=++serial
+ clearExport()
  const report=Number($('#report').value),layer=$('#layer').value,period=$('#period').value
  $('#records').replaceChildren()
  $('#comparison').replaceChildren()
@@ -86,6 +113,7 @@ async function records(){
  try{
    const [res,other,clean]=await Promise.all([api('page',arg),compare?api('page',{report,period,layer:layer==='silver'?'bronze':'silver'}):null,compare&&arg.query?api('page',{report,period,layer}):null])
    if(seq!==serial)return
+   if(res.total){exportArgs=arg;$('#excel').disabled=downloading}
    if(other){
      const pair=layer==='bronze'?[clean||res,other]:[other,clean||res]
      const cols=pair.map(v=>new Map(v.fields.map(f=>[f.name,f])))
@@ -114,6 +142,8 @@ async function records(){
 $('#report').onchange=()=>{location.hash='explorar/'+$('#report').value+'/'+(data.silver[$('#report').value]?$('#layer').value:'bronze')}
 $('#period').onchange=()=>{resetSearch();records()}
 $('#layer').onchange=()=>{history.replaceState(null,'','#explorar/'+$('#report').value+'/'+$('#layer').value);resetSearch();records()}
+$('#term').oninput=clearExport
+$('#column').onchange=clearExport
 $('#find').onsubmit=e=>{e.preventDefault();page=0;records()}
 $('#prev').onclick=()=>{page--;records()}
 $('#next').onclick=()=>{page++;records()}
@@ -152,7 +182,7 @@ canvas.onkeydown=e=>{
 }
 // Stable positions keep the same paths in view as the selection changes.
 const positions={
-  152:[325,273],591:[95,90],624:[85,240],625:[100,402],619:[246,495],
+  152:[325,273],591:[95,90],624:[85,240],625:[100,402],619:[246,478],
   630:[266,60],617:[420,65],629:[415,492],150:[523,180],188:[670,65],
   611:[726,193],595:[563,318],596:[750,325],589:[560,475],614:[812,427],
   590:[983,462],592:[979,215]
@@ -161,18 +191,20 @@ let chosen=-1
 const titleFor=id=>data.reports.find(r=>r.id===id)?.name||String(id)
 function wire(l,i){
  const [a,b]=positions[l.from], [c,d]=positions[l.to]
- const bend=l.from===591?(l.left==='g1_cod'?48:-48):l.from===592&&l.to===614?-40:l.from===590&&l.to===589?-96:0
+ const bend=l.from===591?(l.left==='g1_cod'?48:-48):l.from===592&&l.to===614?-40:l.from===590&&l.to===589?-96:(i%2?1:-1)*Math.min(98,Math.hypot(c-a,d-b)*.26)
  const dx=c-a,dy=d-b,len=Math.hypot(dx,dy)||1
- const path='M'+a+' '+b+' Q'+[(a+c)/2-bend*dy/len,(b+d)/2+bend*dx/len,c,d].join(' ')
+ const arc=k=>'M'+a+' '+b+' Q'+[(a+c)/2-k*dy/len,(b+d)/2+k*dx/len,c,d].join(' ')
+ const path=arc(bend)
+ const strands=[-2,-1,1,2].map(n=>'<path class="filament" style="animation-delay:-'+(i+n*.3)+'s" d="'+arc(bend+n*len*.044)+'"/>').join('')
  const label=(l.route||'')+' '+l.from+' '+l.left+' para '+l.to+' '+l.right
- return '<g role="button" tabindex="0" data-edge="'+i+'" aria-label="'+esc(label)+'"><path class="hit" d="'+path+'"/><path class="strand" d="'+path+'"/></g>'
+ return '<g role="button" tabindex="0" data-edge="'+i+'" aria-label="'+esc(label)+'">'+strands+'<path class="hit" d="'+path+'"/><path class="strand" d="'+path+'"/><circle class="signal" r="3" style="offset-path:path(\''+path+'\');animation-delay:-'+(i*.71)+'s;animation-duration:'+(3+i%5*.65)+'s"/></g>'
 }
 function map(){
  const ids=data.reports.filter(r=>data.silver[r.id]&&positions[r.id])
  $('#center').innerHTML=ids.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')
- $('#scene').innerHTML='<svg aria-label="Caminhos">'+data.links.map(wire).join('')+'</svg>'+ids.map(r=>{
+ $('#scene').innerHTML='<svg aria-label="Caminhos"><defs><linearGradient id="flux" x2="1" y2=".3"><stop stop-color="#6ceaff"/><stop offset=".55" stop-color="#a2a4ff"/><stop offset="1" stop-color="#eeafff"/></linearGradient></defs>'+data.links.map(wire).join('')+'</svg>'+ids.map(r=>{
    const [left,top]=positions[r.id]
-   return '<button class="node" style="left:'+left+'px;top:'+top+'px" data-node="'+r.id+'">'+r.id+'<span>'+esc(r.name)+'</span></button>'
+   return '<button class="node" style="--hue:'+Math.round(175+left/10)+';--delay:-'+(left%11)+'s;left:'+left+'px;top:'+top+'px" data-node="'+r.id+'">'+r.id+'<span>'+esc(r.name)+'</span></button>'
  }).join('')
  all('[data-node]').forEach(b=>b.onclick=()=>selectNode(Number(b.dataset.node)))
  all('[data-edge]').forEach(g=>{

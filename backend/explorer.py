@@ -166,7 +166,7 @@ def quote(name):
     return '"' + name.replace('"', '""') + '"'
 
 
-def read_page(p):
+def read_page(p, output=None):
     r = p.report
     with tx() as c:
         c.execute(
@@ -262,8 +262,15 @@ def read_page(p):
             + order
             + (" desc" if p.desc else " asc")
             + tie
-            + " limit 25 offset ?"
         )
+        if output is not None:
+            from spreadsheet import write_book
+
+            if not counts[0]:
+                raise HTTPException(404)
+            write_book(output, db.execute(query, args), fields, p.layer)
+            return None
+        query += " limit 25 offset ?"
         rows = db.execute(query, [*args, p.page * 25]).fetchall()
         return {
             "total": counts[0],
@@ -281,3 +288,29 @@ def page(p: Page):
             return read_page(p)
         except (duckdb.Error, OSError, StopIteration) as exc:
             raise HTTPException(503, "Dados em atualização") from exc
+
+
+@router.post("/excel")
+def excel(p: Page):
+    from tempfile import TemporaryDirectory
+
+    from fastapi.responses import FileResponse
+    from starlette.background import BackgroundTask
+
+    if p.report not in REPORTS:
+        raise HTTPException(404)
+    temp = TemporaryDirectory()
+    try:
+        output = Path(temp.name) / "dados.xlsx"
+        with LOCK:
+            read_page(p, output)
+        if not output.exists():
+            raise HTTPException(404)
+        return FileResponse(
+            output, filename=f"Nexus-{p.report}-{p.layer}-{p.period}.xlsx",
+            headers={"Cache-Control": "no-store"},
+            background=BackgroundTask(temp.cleanup),
+        )
+    except Exception:
+        temp.cleanup()
+        raise

@@ -11,7 +11,7 @@
 <section id="explorar" hidden aria-label="Explorador">
 <div class="actions panel"><label>Relatório<select id="report"></select></label><label>Referência<select id="period"></select></label><label>Camada<select id="layer"><option value="bronze">Bronze</option><option value="silver">Silver</option></select></label><button id="compare" aria-pressed="false">Comparar camadas</button></div>
 <p id="grain"></p><div id="comparison"></div>
-<form class="actions" id="find"><select id="column" aria-label="Campo da pesquisa"></select><input type="search" id="term" placeholder="Pesquisar nesta referência" aria-label="Pesquisar nos dados"><button>Pesquisar</button><button type="button" id="fields" aria-pressed="false">Campos e tipos</button></form>
+<form class="actions" id="find"><select id="column" aria-label="Campo da pesquisa"></select><input type="search" id="term" placeholder="Pesquisar nesta referência" aria-label="Pesquisar nos dados"><button>Pesquisar</button><button type="button" id="fields" aria-pressed="false">Campos e tipos</button><button id="excel" type="button" disabled title="Exportar todas as linhas filtradas da referência">↓ Excel</button><span id="downloadStatus" role="status"></span></form>
 <div id="records"></div><div class="line"><span id="count" role="status"></span><div class="actions"><button id="prev">← Anterior</button><button id="next">Próxima →</button></div></div>
 </section>
 <section id="mapa" hidden aria-label="Relações">

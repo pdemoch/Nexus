@@ -1,10 +1,10 @@
 *{box-sizing:border-box}
 :root{color-scheme:dark;--ink:#eef8ff;--muted:#a4bacb;--line:#254050;--mint:#69f6d6;--surface:#0d1d2a}
-body{margin:0;color:var(--ink);background:#06101a;font:550 15px/1.5 manrope,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;color:var(--ink);background:#06101a;font:550 15px/1.5 Outfit,sans-serif;font-variant-numeric:tabular-nums}
 header,main{padding-inline:max(4vw,(100vw - 1260px)/2)}
 header,.brand,.line,.actions,nav,.foot{display:flex;align-items:center;gap:18px}
 header{height:76px;border-bottom:1px solid var(--line)}
-.brand,h1,h2,#percent,#capacity,#rows,#metrics strong{font-family:unbounded,sans-serif;letter-spacing:-.03em}
+.brand,h1,h2,#percent,#capacity,#rows,#metrics strong{font-family:Oxanium,sans-serif;letter-spacing:-.03em}
 .brand{gap:8px;font-size:21px;letter-spacing:.045em;font-weight:750}
 .crumb{padding-left:22px;border-left:1px solid var(--line)}
 a{color:var(--ink);text-decoration:none;margin-left:auto}
@@ -13,7 +13,7 @@ main{padding-block:32px 64px}
 .line,.foot{justify-content:space-between;flex-wrap:wrap}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(30px,3.1vw,44px);font-weight:580}
-h2{font-size:clamp(20px,2vw,29px);font-weight:520}
+h2{font-size:clamp(20px,2vw,29px);font-weight:650}
 h3{font-size:16px}
 small{color:var(--mint);font-size:13px;text-transform:uppercase;font-weight:750;letter-spacing:.14em}
 button,input,select{font:inherit;color:inherit;border:1px solid #365569;background:var(--surface);padding:11px 17px;border-radius:10px}
