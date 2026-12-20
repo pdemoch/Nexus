@@ -19,7 +19,7 @@ def status():
         c.execute(
             """SELECT report,count(*) total,count(*) FILTER(WHERE status='done') done,
           count(*) FILTER(WHERE status='running') busy,count(*) FILTER(WHERE status='failed') failed,
-          max(error) error,max(warning) warning FROM tasks WHERE run=%s AND status!='skipped' GROUP BY report""",
+          count(*) filter(where reused) reused,coalesce(sum(bytes) filter(where reused),0) saved,max(error) error,max(warning) warning FROM tasks WHERE run=%s AND status!='skipped' GROUP BY report""",
             (run and run["id"],),
         )
         stats = {r["report"]: r for r in c}
@@ -60,12 +60,64 @@ def status():
         }
 
 
+@app.get("/api/storage")
+def disk():
+    from pathlib import Path
+    from time import time
+
+    root = Path("/bronze")
+    with tx() as c:
+        c.execute("SELECT path,bytes FROM partitions")
+        live = {p["path"]: p["bytes"] for p in c}
+        c.execute("SELECT pg_database_size(current_database()) size")
+        database = c.fetchone()["size"]
+    audit_size = 0
+    for file in Path("/audit").glob("*.json"):
+        try:
+            audit_size += file.stat().st_size
+        except FileNotFoundError:
+            continue
+    temp = orphan = 0
+    for f in root.glob("*.partial"):
+        try:
+            temp += f.stat().st_size
+        except FileNotFoundError:
+            continue
+    for f in root.glob("*/*/*.json.gz"):
+        if str(f.relative_to(root)) not in live:
+            try:
+                info = f.stat()
+                if time() - info.st_mtime < 60:
+                    temp += info.st_size
+                else:
+                    orphan += info.st_size
+            except FileNotFoundError:
+                continue
+    return {
+        "bronze": sum(live.values()),
+        "files": len(live),
+        "database": database,
+        "audit": audit_size,
+        "temp": temp,
+        "unlinked": orphan,
+    }
+
+
 @app.get("/metrics", response_class=PlainTextResponse)
 def metrics():
     return "".join(
         'nexus_{}{{report="{}"}} {}\n'.format(key, r["id"], r.get(key, 0))
         for r in status()["reports"]
-        for key in ("total", "done", "busy", "failed", "rows", "bytes")
+        for key in (
+            "total",
+            "done",
+            "busy",
+            "failed",
+            "rows",
+            "bytes",
+            "reused",
+            "saved",
+        )
     )
 
 

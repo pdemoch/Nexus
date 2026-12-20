@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS attempts (
  status text, seconds real, finished timestamptz DEFAULT now()
 );
 
+ALTER TABLE partitions ADD COLUMN IF NOT EXISTS sha256 text;
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS reused boolean NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS recent_attempts ON attempts(finished);
 UPDATE tasks SET status='skipped' WHERE report=619 AND status IN ('done','waiting')
 AND coalesce(rows_count,0)=0 AND CASE WHEN report=619 THEN extract(day from period::date+1)<>1 ELSE false END;

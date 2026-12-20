@@ -104,6 +104,8 @@ def audit(run, tasks, parts, previous):
         "alertas": sum(bool(t["warning"]) for t in tasks),
         "divergencias": invalid,
         "particoes": len(parts),
+        "linhas": sum(p["rows_count"] for p in parts),
+        "bytes": sum(p["bytes"] for p in parts),
         "historicas_excluidas": sum(p["status"] == "skipped" for p in parts),
         "segundos": round(elapsed, 1) if elapsed else None,
     }
@@ -128,7 +130,20 @@ def audit(run, tasks, parts, previous):
             ),
         )
         if previous is not None:
-            result.update(compare(previous, current, touched))
+            diff = compare(previous, current, touched)
+            identical = {
+                f"{p['report']}/{p['period']}"
+                for t in done
+                if t["reused"] and (p := by_id.get(t["id"]))
+            }
+            diff["reutilizadas"] = len(identical)
+            diff["sem_substituicao"] -= sum(
+                previous.get(k) == current[k] for k in identical
+            )
+            diff["reuso_inconsistente"] = sum(
+                previous.get(k) != current[k] for k in identical
+            )
+            result.update(diff)
     return result, current
 
 
@@ -162,6 +177,7 @@ def summarize(records):
                 "novas_inesperadas",
                 "alteradas_fora_da_janela",
                 "sem_substituicao",
+                "reuso_inconsistente",
                 "arquivos_orfaos",
                 "arquivos_ausentes_ou_tamanho_incorreto",
                 "falhas",
@@ -195,6 +211,11 @@ def observe():
         return
     previous = prior.get("mapa") if prior.get("id") == run["id"] - 1 else None
     report, mapping = audit(run, tasks, parts, previous)
+    if previous is not None and prior.get("records"):
+        baseline = prior["records"][-1]
+        for metric in ("linhas", "bytes", "particoes"):
+            if metric in baseline:
+                report["delta_" + metric] = report[metric] - baseline[metric]
     with tx() as c:
         c.execute("SELECT id,ended FROM runs ORDER BY id DESC LIMIT 1")
         if c.fetchone() != row:

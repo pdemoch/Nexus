@@ -1,6 +1,7 @@
 """Single scheduler with a durable PostgreSQL queue and a bounded HTTP worker pool."""
 
 import gzip
+import hashlib
 import os
 import random
 import signal
@@ -48,12 +49,14 @@ def tick(c, day):
 
 
 def fetch(client, report, period, tmp):
+    sha = hashlib.sha256()
     with client.stream(
         "GET", f"/v1/reports/{report}/data", params=params(report, period)
     ) as res:
         res.raise_for_status()
         with gzip.open(tmp, "wb", compresslevel=3) as out:
             for block in res.iter_bytes(131072):
+                sha.update(block)
                 out.write(block)
     fields = set()
     count = 0
@@ -71,7 +74,7 @@ def fetch(client, report, period, tmp):
             count += 1
     if not count and REPORTS[report][1] in ("current", "daily"):
         raise ValueError("Snapshot vazio")
-    return count, sorted(fields)
+    return count, sorted(fields), sha.hexdigest()
 
 
 def quality(old, count, fields):
@@ -87,29 +90,50 @@ def quality(old, count, fields):
     return " · ".join(warnings) or None
 
 
-def publish(task, path, count, captured, seconds, fields):
+def digest(path):
+    with gzip.open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def same_content(old, checksum):
+    if not old:
+        return False
+    previous = ROOT / old["path"]
+    try:
+        if previous.stat().st_size != old["bytes"]:
+            return False
+        return (old["sha256"] or digest(previous)) == checksum
+    except (FileNotFoundError, gzip.BadGzipFile, EOFError):
+        return False
+
+
+def publish(task, path, count, captured, seconds, fields, checksum=None):
+    checksum = checksum or digest(path)
     report = task["report"]
     period = key(report, task["period"], captured)
     size = path.stat().st_size
     rel = str(path.relative_to(ROOT))
     with tx() as c:
         c.execute(
-            "SELECT path,captured,rows_count,fields FROM partitions WHERE report=%s AND period=%s FOR UPDATE",
+            "SELECT path,captured,rows_count,fields,sha256,bytes FROM partitions WHERE report=%s AND period=%s FOR UPDATE",
             (report, period),
         )
         old = c.fetchone()
         warning = quality(old, count, fields)
         if old and old["captured"] > captured:
             raise ValueError("Captura obsoleta")
+        reused = same_content(old, checksum)
+        if reused:
+            rel, size = old["path"], old["bytes"]
         c.execute(
-            """INSERT INTO partitions(report,period,task,path,rows_count,bytes,captured,fields)
-            VALUES(%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(report,period) DO UPDATE SET
-            task=excluded.task,path=excluded.path,rows_count=excluded.rows_count,bytes=excluded.bytes,captured=excluded.captured,fields=excluded.fields""",
-            (report, period, task["id"], rel, count, size, captured, fields),
+            """INSERT INTO partitions(report,period,task,path,rows_count,bytes,captured,fields,sha256)
+            VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(report,period) DO UPDATE SET
+            task=excluded.task,path=excluded.path,rows_count=excluded.rows_count,bytes=excluded.bytes,captured=excluded.captured,fields=excluded.fields,sha256=excluded.sha256""",
+            (report, period, task["id"], rel, count, size, captured, fields, checksum),
         )
         c.execute(
-            "UPDATE tasks SET status='done',updated=now(),rows_count=%s,bytes=%s,seconds=%s,warning=%s,error=null WHERE id=%s",
-            (count, size, seconds, warning, task["id"]),
+            "UPDATE tasks SET status='done',updated=now(),rows_count=%s,bytes=%s,seconds=%s,reused=%s,warning=%s,error=null WHERE id=%s",
+            (count, size, seconds, reused, warning, task["id"]),
         )
         c.execute(
             "INSERT INTO attempts(task,report,status,seconds) VALUES(%s,%s,'ok',%s)",
@@ -117,7 +141,7 @@ def publish(task, path, count, captured, seconds, fields):
         )
     if old:
         try:
-            (ROOT / old["path"]).unlink(missing_ok=True)
+            (path if reused else ROOT / old["path"]).unlink(missing_ok=True)
         except OSError:
             print("Limpeza pendente", task["id"])
 
@@ -167,7 +191,7 @@ def execute(client, task):
     t = time.monotonic()
     tmp = ROOT / (uuid4().hex + ".partial")
     try:
-        count, fields = fetch(client, task["report"], task["period"], tmp)
+        count, fields, checksum = fetch(client, task["report"], task["period"], tmp)
         captured = now()
         directory = (
             ROOT / str(task["report"]) / key(task["report"], task["period"], captured)
@@ -176,7 +200,7 @@ def execute(client, task):
         path = directory / (uuid4().hex + ".json.gz")
         tmp.replace(path)
         try:
-            publish(task, path, count, captured, time.monotonic() - t, fields)
+            publish(task, path, count, captured, time.monotonic() - t, fields, checksum)
         except ValueError:
             path.unlink(missing_ok=True)
             raise

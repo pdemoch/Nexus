@@ -3,36 +3,109 @@ const fmt=n=>n.toLocaleString('pt-BR')
 const date=s=>s.split('-').reverse().join('/')
 const time=s=>new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})
 const kinds={closing:'Fim do mês',day:'Por dia',month:'Por mês',daily:'Última do dia',current:'Somente atual'}
-let data,loading=false
+const bytes=n=>n<1024?n+' B':n<1048576?fmt(Math.round(n/1024))+' KiB':fmt(+(n/1048576).toFixed(2))+' MiB'
+let data,loading=false,selected=0
 function filter(){
   const term=$('input').value.trim().toLowerCase()
   let count=0
   for(const row of $('tbody').rows){
-    row.hidden=!row.cells[0].textContent.toLowerCase().includes(term)
+    row.hidden=!row.cells[0].textContent.toLowerCase().includes(term)||!!$('select').value&&row.cells[2].textContent!==$('select').value
     if(!row.hidden) count++
   }
   $('#empty').hidden=!!count
 }
 $('input').oninput=filter
-function draw({reports,control:c,run:r,workers=[],eta}){
-  $('#estimate').textContent=!c.enabled||!c.alive||!r||r.ended?'':eta>0?'Previsão de término às '+time(new Date(Date.now()+eta*1000))+' · Brasília · estimativa baseada nas durações por relatório':'Calculando previsão…'
-  $('#workers').innerHTML=workers.map(w=>'<div><b>'+String(w.worker).padStart(2,'0')+'</b> Relatório '+w.report+' · '+(w.period==='snapshot'?'Snapshot':date(w.period))+'<br>'+Math.floor(w.elapsed/60)+' min '+w.elapsed%60+' s</div>').join('')||'Nenhum worker ativo.'
-  $('#alerts').textContent=reports.filter(x=>x.warning||x.error).map(x=>x.id+' · '+[x.warning,x.error].filter(Boolean).join(' · ')).join(' | ')
-
-  const sum=k=>reports.reduce((v,x)=>v+(x[k]||0),0)
-  const done=sum('done'),total=sum('total')
-  $('#notice').textContent=!c.alive?'Coordenador sem sinal':!c.enabled?(r?'Pausado. Tarefas em andamento podem terminar.':'Pronto para iniciar'):new Date(c.cooldown)>new Date()?'Aguardando limite da Gobi':r?.ended?'Ciclo encerrado':'Extração em andamento'
-  $('#toggle').textContent=c.enabled?'Pausar extrações':r?'Retomar extrações':'Iniciar carga'
-  $('#retry').hidden=!sum('failed')
-  if(r){
-    $('#title').textContent=(r.kind==='history'?'Carga inicial':'Atualização')+' · '+date(r.first_day)+' a '+date(r.last_day)
-    $('progress').value=100*done/total
-    $('#percent').textContent=fmt(+($('progress').value.toFixed(2)))+'%'
-    $('#schedule').textContent='A cada 30 min · '+(!c.enabled?'Agenda pausada':!c.next_run?'Primeiro ciclo 30 min após a carga inicial':new Date(c.next_run)<=new Date()?'Próximo ciclo na fila':'Próximo ciclo em '+time(c.next_run))+' · Brasília'
+$('select').onchange=filter
+$('#bubbles').innerHTML=Array.from({length:24},(_,i)=>'<circle cx="'+(68+i*79%164)+'" cy="'+(40+i*37%201)+'" r="'+(1+i%3)+'" style="animation-delay:-'+(i*.41)+'s"/>').join('')
+const workerText=w=>w?'Relatório '+w.report+' · '+(w.period==='snapshot'?'Snapshot':date(w.period))+' · '+Math.floor(w.elapsed/60)+'min '+w.elapsed%60+'s':'Disponível'
+function matrix(workers,slots){
+  const el=$('#matrix')
+  const size=Math.max(27,slots,...workers.map(w=>w.worker))
+  if(el.children.length!==size){
+    el.innerHTML=Array.from({length:size},(_,i)=>'<button type="button">'+(i+1)+'</button>').join('')
   }
-  $('#stats').innerHTML=[['Tarefas concluídas',fmt(done)+' / '+fmt(total)],['Workers ativos',sum('busy')+' / '+c.slots],['Linhas na Bronze',fmt(sum('rows'))],['Falhas definitivas',sum('failed')]].map(([k,v])=>'<div>'+k+'<strong>'+v+'</strong></div>').join('')
-  $('tbody').innerHTML=reports.map(x=>'<tr><td><code>'+x.id+'</code> '+x.name+'</td><td>'+kinds[x.kind]+'</td><td>'+(x.error||(x.busy?'<em>Extraindo</em>':x.total&&x.done===x.total?'Concluído':'Na fila'))+'</td><td>'+fmt(x.done||0)+' / '+fmt(x.total||0)+'</td><td>'+fmt(x.rows??'—')+'</td><td>'+(x.latest?time(x.latest):'—')+'</td></tr>').join('')
+  Array.from(el.children).forEach((btn,i)=>{
+    const w=workers.find(w=>w.worker===i+1)
+    btn.classList.toggle('on',!!w)
+    btn.title='Worker '+(i+1)+' · '+workerText(w)
+    btn.setAttribute('aria-label',btn.title)
+    btn.setAttribute('aria-pressed',String(selected===i+1))
+    btn.onclick=()=>{selected=selected===i+1?0:i+1;matrix(workers,slots)}
+  })
+  $('#workerInfo').textContent=selected?el.children[selected-1].title:'Selecione um worker para ver a tarefa.'
+}
+function draw({reports,control:c,run:r,workers=[],eta}){
+  const sum=k=>reports.reduce((v,x)=>v+(x[k]||0),0)
+  const done=sum('done'),total=sum('total'),pct=total?100*done/total:0
+  $('#notice').textContent=!c.alive?'Coordenador sem sinal':!c.enabled?(r?'Pausado':'Pronto para iniciar'):new Date(c.cooldown)>new Date()?'Aguardando a Gobi':r?.ended?'Ciclo encerrado':'Extração em andamento'
+  $('#toggle').textContent=c.enabled?'Ⅱ   Pausar extrações':r?'▷   Retomar extrações':'Iniciar carga'
+  $('#retry').hidden=!sum('failed')
+  $('#percent').textContent=fmt(+pct.toFixed(2))+'%'
+  $('#orbit').style.strokeDasharray=pct+' 100'
+  $('#level').style.transform='translateY('+(pct===0?284:pct===100?-2:267-2.56*pct)+'px)'
+  $('#title').textContent=r?.kind==='rolling'?'Atualização':'Carga inicial'
+  $('#dates').textContent=r?date(r.first_day)+' — '+date(r.last_day):'Desde 01/01/2021'
+  $('#count').textContent=fmt(done)+' de '+fmt(total)+' tarefas concluídas'
+  $('#estimate').textContent=!c.enabled||!c.alive||!r||r.ended?'':eta>0?'Término estimado em '+time(new Date(Date.now()+eta*1000)):'Calculando previsão…'
+  $('#capacity').textContent=sum('busy')+' / '+c.slots
+  $('#rows').textContent=fmt(sum('rows'))
+  $('#fail').textContent='Falhas definitivas · '+sum('failed')
+  $('#schedule').textContent='A cada 30 min · '+(!c.enabled?'Agenda pausada':!c.next_run?'Primeiro ciclo 30 min após a carga inicial':new Date(c.next_run)<=new Date()?'Próximo ciclo na fila':'Próximo ciclo em '+time(c.next_run))+' · Brasília'
+  $('#alerts').textContent=reports.filter(x=>x.warning||x.error).map(x=>x.id+' · '+[x.warning,x.error].filter(Boolean).join(' · ')).join(' | ')
+  matrix(workers,c.slots)
+  $('#workers').innerHTML=workers.map(w=>'<div>Worker '+w.worker+'<strong>'+workerText(w)+'</strong></div>').join('')||'Nenhum worker ativo.'
+  $('#reuse').textContent=fmt(sum('reused'))+' arquivos reutilizados neste ciclo · '+bytes(sum('saved'))+' mantidos sem substituição.'
+  for(const [i,x] of reports.entries()){
+    const state=x.error||x.warning?'Atenção':x.busy?'<em>Extraindo</em>':x.total&&x.done===x.total?'Concluído':'Na fila'
+    let row=$('tbody').rows[i]
+    if(!row){
+      row=$('tbody').insertRow()
+      row.innerHTML='<td><button><code>'+x.id+'</code> '+x.name+' ↗</button></td>'+'<td></td>'.repeat(6)
+      row.querySelector('button').onclick=()=>{
+        $('dialog').dataset.id=x.id
+        detail()
+        $('dialog').showModal()
+      }
+    }
+    const values=[kinds[x.kind],state,fmt(x.done||0)+' / '+fmt(x.total||0),fmt(x.rows??'—'),fmt(x.reused||0),x.latest?time(x.latest):'—']
+    values.forEach((v,j)=>{
+      const cell=row.cells[j+1]
+      if(cell.innerHTML!==v){
+        cell.innerHTML=v
+        if(!matchMedia('(prefers-reduced-motion:reduce)').matches)cell.animate([{color:'#69f6d6',transform:'translateY(-3px)'},{transform:'none'}],{duration:500})
+      }
+    })
+  }
+  if($('dialog').open)detail()
   filter()
+}
+function detail(){
+  const x=data.reports.find(r=>r.id===Number($('dialog').dataset.id))
+  $('#code').textContent='Relatório '+x.id
+  $('#detailTitle').textContent=x.name
+  const lines=[['Retenção',kinds[x.kind]],['Tarefas concluídas',fmt(x.done||0)+' de '+fmt(x.total||0)],['Linhas',fmt(x.rows||0)],['Volume na Bronze',bytes(x.bytes||0)],['Arquivos reutilizados',fmt(x.reused||0)],['Volume mantido',bytes(x.saved||0)],['Falhas',x.failed||0]]
+  $('#detail').innerHTML=lines.map(([name,value])=>'<p class="line">'+name+'<strong>'+value+'</strong></p>').join('')+data.workers.filter(w=>w.report===x.id).map(w=>'<p>Worker '+w.worker+' · '+workerText(w)+'</p>').join('')
+}
+async function storage(){
+  if($('#refresh').disabled)return
+  $('#refresh').disabled=true
+  $('#metrics').textContent='Medindo arquivos…'
+  try{
+    const res=await fetch('/api/storage',{signal:AbortSignal.timeout(45000)})
+    if(!res.ok)throw Error()
+    const s=await res.json()
+    $('#metrics').innerHTML=[['Bronze · '+fmt(s.files)+' arquivos',s.bronze],['Downloads temporários',s.temp],['PostgreSQL',s.database],['Auditoria local',s.audit],['Sem vínculo aparente',s.unlinked]].map(([name,n])=>'<div>'+name+'<strong>'+bytes(n)+'</strong></div>').join('')
+  }catch{$('#metrics').textContent='Falha ao medir. Tente novamente.'}
+  finally{$('#refresh').disabled=false}
+}
+$('#refresh').onclick=storage
+const views=document.querySelectorAll('[data-view]')
+for(const btn of views)btn.onclick=()=>{
+  for(const b of views){
+    $('#'+b.dataset.view).hidden=b!==btn
+    b.setAttribute('aria-pressed',String(b===btn))
+  }
+  if(btn.dataset.view==='disk')storage()
 }
 async function update(action){
   if(loading)return
