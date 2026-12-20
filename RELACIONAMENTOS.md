@@ -1,0 +1,46 @@
+# Nexus · Relacionamentos para o planejamento anual
+
+Leitura de 20/12/2026. Consulte as contagens por chave no [dicionário](DICIONARIO.md). A análise foi feita enquanto a segunda carga terminava, com leituras independentes por relatório. O inventário final da Bronze confirmou 12.179.386 linhas. Valores de negócio e registros individuais permanecem no ambiente local.
+
+## Como associar pedidos
+
+```mermaid
+flowchart LR
+    pedidos["150 · Pedidos e vendas"] -->|"cliente + loja"| clientes["611 · Clientes"]
+    pedidos -->|"cliente + loja"| hierarquia["188 · Hierarquia atual"]
+    hierarquia -->|"cod + loja"| clientes
+    pedidos -->|"produto"| produtos["152 · Produtos"]
+    metas["630 · Metas mensais"] -.->|"produto com exceções"| produtos
+    entradas["589 · Notas de entrada"] -.->|"fornecedor + loja"| fornecedores["614 · Fornecedores"]
+    saidas["595 · Notas de saída"] -.->|"cliente + loja"| clientes
+```
+
+As setas contínuas indicam cobertura completa sem multiplicação na amostra integral da origem indicada. As pontilhadas exigem tratamento de exceções. Não são restrições físicas de banco.
+
+1. Iniciar por 611 e 188. Cada um tem 54.475 combinações distintas de cliente e loja. Os dois cobrem as 653.256 linhas do 150. Preservar zeros iniciais, aparar espaços e verificar unicidade em cada atualização. A hierarquia atual não comprova a estrutura vigente no mês do pedido.
+2. Associar o 152 usando somente códigos com uma correspondência. O 150 teve cobertura completa, mas o 152 contém 11 pares de códigos repetidos após remoção de espaços. Foram observadas diferenças em descrição, tipo e unidade. A expansão de uma junção direta atingiria 501 linhas do 595, 9.037 do 617 e 5.914 do 619. Conservar a linha de origem e sinalizar cadastro ausente ou ambíguo.
+3. Reconciliar a quantidade de linhas e as somas diárias das 11 medidas do 150 antes e depois das junções. Investigar diferenças antes de publicar indicadores.
+
+## Regras ainda abertas
+
+- **150.** A leitura mais recente encontrou 33 IDs com dois registros cada. O status é a única diferença após normalização. Os 66 registros têm quantidade pedida, faturada ou valor faturado não nulo e diferente de zero em ao menos uma medida. ID e status foram únicos nessa leitura, mas status é mutável. Antes de somar, confirmar se as linhas representam eventos ou estados sucessivos e qual campo define precedência.
+- **630.** Em 1.158.460 registros, 440.937 ocorrências repetem todos os campos de outra linha na mesma competência, com igualdade numérica e textos originais. Em 43 competências há repetição. Das ocorrências excedentes, 172.115 apresentam meta em caixas ou reais diferente de zero. A chave comercial proposta também colide. Confirmar com a origem se existe um identificador de linha ou dimensão ausente. Não eliminar registros nem publicar soma de metas até reconciliar um mês com um total oficial.
+- **Planejado e realizado.** Após validar o 630, agregar cada fonte separadamente na dimensão comum confirmada. Evitar associar uma meta mensal diretamente a cada item do pedido. Confirmar se o realizado usa data do pedido ou emissão da nota. O 150 não traz data de faturamento explícita.
+- **589 e 595.** Valores brutos de cabeçalhos podem se repetir por item. Validar a identidade documental e tratar devoluções antes de usar totais. O 595 ainda apresenta 336 excedentes na combinação testada.
+- **590 e 596.** Ao preservar vazios como um valor da chave composta, não houve repetição. Confirmar se parcela vazia significa título sem parcelamento. O 592 precisa de tipo de contraparte para escolher entre clientes e fornecedores.
+- **591, 624 e 625.** A combinação de data da captura, filial, produto pai e componente cobriu todo o 591 sem colisão. No 624, retirar número de lote vazio e usar o controle de lote deixa duas linhas incompletas. No 625 há quatro locais em branco. Nos saldos e custos diários usar posição por data, sem soma histórica.
+- **617, 619 e 629.** As chaves propostas têm colisões. Solicitar identificador técnico de movimento ou item. Conciliar pedidos do site com o 150 antes de combinar os canais.
+
+## Reproduzir a análise
+
+Execute a partir da raiz do Nexus em PowerShell, preferencialmente entre ciclos. O primeiro comando de análise percorre toda a Bronze e pode levar vários minutos. Os contêineres temporários usam o serviço Silver, sem credenciais da Gobi. Somente agregados são gravados em data/perfil.
+
+```powershell
+docker compose build silver
+New-Item -ItemType Directory -Force data/perfil
+docker compose run --rm --no-deps -T -v "${PWD}/data/perfil:/out" silver python -u profile_nexus.py
+docker compose run --rm --no-deps -T silver python check_grain.py
+docker compose run --rm --no-deps -T -v "${PWD}/data/perfil:/out" silver python dictionary_nexus.py /out /out/DICIONARIO.md
+```
+
+Para recalcular apenas algumas fontes, passe os códigos como argumentos de profile_nexus.py. Os quatro cadastros de referência serão atualizados junto com elas. Confira o resultado local antes de atualizar a documentação pública.

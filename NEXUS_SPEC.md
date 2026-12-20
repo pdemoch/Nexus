@@ -41,6 +41,9 @@ DuckDB com uma thread e 180 MB de memória configurada no motor, contêiner limi
 
 Primeira validação real em 20/12/2026 cobriu 2.179 datas, 72 meses e 653.256 registros. Contagens e somas por dia sem divergências. Seis entregas ausentes. Há 653.222 IDs distintos, incluindo 34 pares repetidos, um deles idêntico após normalização. A chave de negócio ainda precisa ser definida antes de qualquer exclusão.
 
+## Catálogo e regras de associação
+Em 20/12/2026 foram mapeados 17 relatórios e 270 campos. Consultar DICIONARIO.md e RELACIONAMENTOS.md. O perfil mais recente do 150 encontrou 33 IDs repetidos, todos com alteração de status, após atualização da Bronze. Tratar o identificador como candidato, sem exclusão automática. Priorizar 611 e 188 na Silver e validar o 630 antes de calcular metas.
+
 ## Segunda carga histórica
 A primeira terminou em 8.018,9 segundos com 17.582 tarefas válidas e 12.179.386 linhas. Inventário de 255.096.589 bytes incluindo 1.532 partições vazias antigas. A segunda carga manual usa o mesmo período e preserva o estado da agenda. Comparar os JSONs de auditoria dos dois ciclos, inclusive tentativas extras e variações de linhas e bytes. O tempo inicial inclui mudanças de código e intervenções. Não atribuir toda a diferença a uma otimização isolada.
 

@@ -5,6 +5,9 @@ O [Grafana](http://127.0.0.1:3000/d/nexus-bronze) usa admin e GRAFANA_ADMIN_PASS
 
 Os volumes nexus_metadata e nexus_bronze guardam respectivamente o PostgreSQL e os arquivos JSON gzip. Faça backup de ambos com a extração parada. Não use down -v para reiniciar.
 
+## Catálogo
+O [dicionário dos 17 relatórios](DICIONARIO.md) documenta campos, chaves e cobertura. As [regras de relacionamento](RELACIONAMENTOS.md) descrevem os riscos de somar valores em duplicidade e como repetir a análise.
+
 ## Silver do relatório 150
 O serviço silver lê a Bronze em modo somente leitura. O volume nexus_silver contém arquivos mensais /silver/150/AAAA-MM.parquet e status.json. A cada cinco minutos após terminar uma passagem, consulta o inventário da Bronze e processa alterações. Consulte os resultados com `docker compose logs --tail 5 silver`. Para validar as contagens e as somas diárias das 11 medidas numéricas em relação à Bronze, execute `docker compose exec -T silver python check_silver.py`. Durante cargas concorrentes, uma alteração recente pode entrar na próxima passagem.
 
