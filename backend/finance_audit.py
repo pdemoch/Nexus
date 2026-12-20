@@ -5,6 +5,8 @@ from pathlib import Path
 import duckdb
 import xlsxwriter
 
+OPERATIONAL = "d1_tp in ('PA','ME','MP','EM','PP')"
+
 SOURCES = {
     592: "e5_data",
     596: "e1_emissao",
@@ -36,9 +38,7 @@ def route(db, name, title, invoice, e, f, party, counterparty):
     tk = key(e, "num", party, "prefixo")
     ik = key(f, "doc", party, "serie", False)
     mk = key("e5", "numero", counterparty, "prefixo")
-    operational = (
-        "countif(d1_tp in ('PA','ME','MP','EM','PP'))" if invoice == 589 else "0"
-    )
+    operational = f"countif({OPERATIONAL})" if invoice == 589 else "0"
     catalog = "cad.clientes" if invoice == 595 else "cad.fornecedores"
     code = "a1" if invoice == 595 else "a2"
     db.execute(f"""
@@ -96,7 +96,73 @@ def prepare(db):
         raise ValueError("A reconciliação do 592 falhou")
 
 
+def policy_views(db):
+    db.execute(f"""
+    create temp view operational_items as
+      select *,case when {OPERATIONAL} then true else false end included
+      from s589;
+    create temp view financial_review as
+      select a.*,r.registered client_found,p.registered supplier_found,
+             r.items sales_items,p.items purchase_items,p.eligible,
+        case
+          when e5_tipodoc in ('ES','E2') then 'Estorno excluído'
+          when e5_tipodoc='CP' or e5_motbx='CMP' then 'Compensação no detalhe'
+          when e5_tipodoc in ('BA','V2','JR','MT','DC') then 'Sem caixa no extrato'
+          when coalesce(e5_tipodoc,'') not in ('VL','BL') then 'Revisar tipo'
+          when e5_valor is null or e5_valor<=0 or e5_data is null then 'Revisar data ou valor'
+          when classe='Somente receber' then
+            case when r.issued is null then 'Receber sem emissão de NF'
+                 when e5_data<r.issued then 'Receber antecipado'
+                 else 'Candidato PMR' end
+          when classe='Somente pagar' then
+            case when p.items is null or p.nf_conflict then 'Revisar nota de entrada'
+                 when p.eligible=0 then 'Fora do PMP operacional'
+                 when p.eligible<p.items then 'Mista sem alocação'
+                 else 'Candidato PMP' end
+          else 'Revisar título'
+        end tratamento
+      from audit a join receber r using(rid) join pagar p using(rid)
+    """)
+
+
 def tables(db):
+    yield (
+        "Critérios",
+        """
+        select tratamento, classe, e5_tipodoc, e5_motbx, count(*) movimentos,
+               sum(e5_valor) valor_registrado
+        from financial_review group by all order by movimentos desc""",
+    )
+    yield (
+        "Estornos por origem",
+        """
+        select e5_tipodoc,classe,count(*) movimentos,countif(client_found) clientes,
+        countif(supplier_found) fornecedores,countif(sales_items>0) nf_saida,
+        countif(purchase_items>0) nf_entrada
+        from financial_review where e5_tipodoc in ('E2','ES','V2')
+        group by all order by e5_tipodoc,movimentos desc""",
+    )
+    yield (
+        "Itens de notas mistas",
+        """
+        with items as (
+          select *, bool_or(included) over w and not bool_and(included) over w mixed
+          from operational_items
+          window w as (partition by f1_filial,f1_serie,doc(f1_doc),f1_fornece,f1_loja)
+        )
+        select f1_filial,f1_serie,f1_doc,f1_fornece,f1_loja,d1_item,d1_tp,d1_total
+        from items where mixed and included
+        order by f1_filial,f1_serie,f1_doc,d1_item""",
+    )
+    yield (
+        "Baixas de notas mistas",
+        """
+        select e5_data,e5_filial,e5_prefixo,e5_numero,e5_parcela,e5_seq,e5_tipodoc,
+               e5_motbx,e5_valor valor_registrado,purchase_items,eligible,tratamento
+        from financial_review where classe='Somente pagar' and eligible>0
+        and eligible<purchase_items order by e5_data""",
+    )
+
     yield (
         "Fontes",
         " union all ".join(
@@ -226,6 +292,9 @@ def export(db, path):
                 "Estornos candidatos agrupa chaves com ES ou E2. A contagem de VL e outros não comprova cancelamento.",
                 "Pares candidatos agrupa CMP por data, filial, contraparte, loja e valor. Coincidência não comprova pareamento.",
                 "Aba PMP operacional inclui candidatos antes de estornos, compensações e regras de caixa.",
+                "Critérios preserva CP e motivo CMP apenas no detalhe do PMR. ES e E2 ficam fora dos indicadores.",
+                "Itens de notas mistas lista só itens operacionais do 589, sem multiplicar por baixas nem ratear.",
+                "Baixas de notas mistas traz o valor do movimento completo. Não somar como custo operacional.",
                 "Mensal usa a data do movimento. Os prazos médios dependem da validação das regras de caixa.",
             ],
             1,
@@ -247,7 +316,7 @@ def export(db, path):
                         day
                         if field in ("inicio", "fim", "e5_data")
                         else money
-                        if field == "valor_registrado"
+                        if field in ("valor_registrado", "d1_total")
                         else None
                     )
                     tab.write(i, j, "(vazio)" if value == "" else value, style)
@@ -279,6 +348,7 @@ if __name__ == "__main__":
             )
         db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
         prepare(db)
+        policy_views(db)
         dest = Path("/out/financeiro.xlsx")
         temp = dest.with_suffix(".partial")
         from relationships import PATHS, measure

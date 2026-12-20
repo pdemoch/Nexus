@@ -110,6 +110,11 @@ O diagnóstico de estorno usa os marcadores ES e E2 do original com filial, pref
 ## Liquidação e escopo operacional
 Para operações usuais de compra, verificar SE2 (590) com SF1/SD1 (589) e fornecedor/loja no 614. Para vendas, verificar SE1 (596) com SF2/SD2 (595) e cliente/loja no 611. A direção vem do título. Conferir créditos, devoluções e estornos separadamente. O cadastro e a nota reforçam o vínculo sem garantir efeito de caixa.
 
-Compensação efetiva integra a quitação pelo valor abatido uma única vez. Distinguir principal liquidado, caixa e compensação. Preservar ambos os lançamentos de origem e exigir evidência para parear CP e BA. A data de cada baixa é a proposta para ponderar o prazo.
+A compensação reduz o saldo do título uma única vez. Excluir seu valor do numerador e do denominador do PMR. Ao detalhar um título, mostrar as compensações, datas e valores separados do caixa e do valor que ponderou o prazo. Preservar os lançamentos de origem e exigir evidência para parear CP e BA. Não incluir o mesmo abatimento duas vezes.
 
-O PMP operacional considera apenas PA, ME, MP, EM e PP no campo d1_tp. Classificar a nota antes da associação aos pagamentos. Manter notas mistas separadas até confirmar rateio. Sem nota não há comprovação do tipo de item. Os totais da auditoria são movimentos candidatos anteriores à aplicação dos critérios de estorno e liquidação.
+O PMP operacional considera apenas PA, ME, MP, EM e PP no campo d1_tp. Classificar a nota antes da associação aos pagamentos. Em notas mistas selecionar exclusivamente os itens desses tipos, sem rateio. Manter os valores dos itens em granularidade própria. Uma baixa sem atribuição confiável aos itens operacionais deve permanecer em revisão. Sem nota não há comprovação do tipo de item. Os totais da auditoria são movimentos candidatos anteriores à aplicação dos critérios de estorno e liquidação.
+
+### Triagem de baixas
+VL e BL são candidatos de caixa. Na auditoria, CP e motivo CMP ficam no detalhe, BA, V2, JR, MT e DC não compõem caixa. ES e E2 são estornos e ficam fora dos indicadores. E2 refere-se a cobrança descontada. Um lançamento original comprovadamente estornado também não deve compor a Gold. Não presumir que toda baixa da mesma nota foi estornada. A identificação do original permanece em validação. Os demais códigos exigem análise. A inclusão de compensações no PMP permanece pendente de confirmação.
+
+A planilha local separa Critérios, Estornos por origem, Itens de notas mistas (todos os itens elegíveis da fonte) e Baixas de notas mistas (movimentos ligados a títulos únicos). As abas de diagnóstico não publicam prazos. Fonte de referência para tipos de documento [TOTVS, E5_TIPODOC](https://centraldeatendimento.totvs.com/hc/pt-br/articles/360022538171).
