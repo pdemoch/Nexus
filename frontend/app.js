@@ -38,7 +38,10 @@ function draw({reports,control:c,run:r,workers=[],eta}){
   const sum=k=>reports.reduce((v,x)=>v+(x[k]||0),0)
   const done=sum('done'),total=sum('total'),pct=total?100*done/total:0
   $('#notice').textContent=!c.alive?'Coordenador sem sinal':!c.enabled?(r?'Pausado':'Pronto para iniciar'):new Date(c.cooldown)>new Date()?'Aguardando a Gobi':r?.ended?'Ciclo encerrado':'Extração em andamento'
-  $('#toggle').textContent=c.enabled?'Ⅱ   Pausar extrações':r?'▷   Retomar extrações':'Iniciar carga'
+  $('#scheduler').setAttribute('aria-checked',String(c.scheduled))
+  $('#scheduler span').textContent=c.scheduled?'Agenda ativa':'Agenda desativada'
+  $('#toggle').hidden=!!r?.ended&&c.enabled
+  $('#toggle').textContent=c.enabled?'Ⅱ   Pausar carga':r?'▷   Retomar carga':'Iniciar carga'
   $('#retry').hidden=!sum('failed')
   $('#percent').textContent=fmt(+pct.toFixed(2))+'%'
   $('#orbit').style.strokeDasharray=pct+' 100'
@@ -50,7 +53,7 @@ function draw({reports,control:c,run:r,workers=[],eta}){
   $('#capacity').textContent=sum('busy')+' / '+c.slots
   $('#rows').textContent=fmt(sum('rows'))
   $('#fail').textContent='Falhas definitivas · '+sum('failed')
-  $('#schedule').textContent='A cada 30 min · '+(!c.enabled?'Agenda pausada':!c.next_run?'Primeiro ciclo 30 min após a carga inicial':new Date(c.next_run)<=new Date()?'Próximo ciclo na fila':'Próximo ciclo em '+time(c.next_run))+' · Brasília'
+  $('#schedule').textContent=!c.scheduled?(r&&!r.ended?'Agenda desligada · A carga atual não será interrompida':'Agenda desligada · Sem próxima execução'):'A cada 30 min · '+(!c.enabled&&r?'Aguardando retomada da carga':!c.next_run?'Primeiro ciclo 30 min após a carga inicial':new Date(c.next_run)<=new Date()?'Próximo ciclo na fila':'Próximo ciclo em '+time(c.next_run))+' · Brasília'
   $('#alerts').textContent=reports.filter(x=>x.warning||x.error).map(x=>x.id+' · '+[x.warning,x.error].filter(Boolean).join(' · ')).join(' | ')
   matrix(workers,c.slots)
   $('#workers').innerHTML=workers.map(w=>'<div>Worker '+w.worker+'<strong>'+workerText(w)+'</strong></div>').join('')||'Nenhum worker ativo.'
@@ -107,12 +110,13 @@ for(const btn of views)btn.onclick=()=>{
   }
   if(btn.dataset.view==='disk')storage()
 }
+let pending=null
 async function update(action){
-  if(loading)return
+  if(loading){if(action&&!pending)pending=action;return}
   loading=true
   try{
     if(action){
-      $('#toggle').disabled=true
+      $('#scheduler').disabled=$('#toggle').disabled=true
       const result=await fetch('/api/control/'+action,{method:'POST',headers:{'X-Nexus':'desktop'}})
       if(!result.ok)throw Error()
     }
@@ -120,13 +124,17 @@ async function update(action){
     if(!res.ok)throw Error()
     data=await res.json()
     draw(data)
-    $('#toggle').disabled=false
+    $('#scheduler').disabled=$('#toggle').disabled=false
   }catch{
     $('#notice').textContent='Não foi possível atualizar. Tentando reconectar…'
-    $('#toggle').disabled=true
-  }finally{loading=false}
+    $('#scheduler').disabled=$('#toggle').disabled=true
+   }finally{
+    loading=false
+    if(pending){const next=pending;pending=null;update(next)}
+  }
 }
 $('#toggle').onclick=()=>update(data.control.enabled?'pause':'resume')
+$('#scheduler').onclick=()=>update(data.control.scheduled?'schedule-off':'schedule-on')
 $('#retry').onclick=()=>update('retry')
 update()
 setInterval(()=>update(),5000)

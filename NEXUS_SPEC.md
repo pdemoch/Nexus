@@ -12,6 +12,11 @@ O serviço dispatcher reordena apenas tarefas disponíveis, sem acesso à Gobi. 
 
 A ordem original dentro de cada grupo permanece disponível em base_order. Retries aguardam available. Não há garantia de um worker fixo por relatório. Tarefas antigas do 619 de dias comuns sem dados ficaram como skipped, fora dos totais. Os arquivos anteriores foram preservados. A avaliação de desempenho deve comparar janelas com mistura semelhante de relatórios e fechamentos.
 
+## Agenda independente
+O interruptor Agenda ativa controla apenas os próximos disparos. Desligar limpa next_run no PostgreSQL e preserva a carga ativa. Reativar durante a carga histórica mantém o primeiro disparo 30 minutos após o encerramento. Nos demais casos com histórico concluído aguarda 30 minutos desde a reativação, sem recuperar horários perdidos. Pausar carga impede novas tarefas e permite concluir downloads já iniciados. Retomar respeita o estado da agenda.
+
+Verificação no Edge com teclado, recarga e reativação durante a carga real. Axe e Impeccable sem achados. Teste em tabelas temporárias confirmou a ausência de disparo ao encerrar a carga inicial com a agenda desligada, reativação e continuidade do ciclo ativo.
+
 ## Controle e qualidade
 A cada minuto de execução, comparar a mediana dos oito diários com os dois minutos anteriores. Com 15 ou mais amostras e aumento acima de 50% ou falhas em pelo menos 5%, reduzir três posições. Recuperar duas por vez sem erros e com aumento de até 15% ou amostragem insuficiente. Respeitar espera de 60 segundos após cooldown e limite de 27. HTTP 429 mantém redução imediata.
 Comparar por partição. Vazio sobre dados existentes gera erro e preserva o arquivo anterior. Queda superior a 50% ou mudança no conjunto de colunas gera aviso e permite gravação. Colunas são registradas a partir desta versão. O aviso da execução aparece agregado por relatório.

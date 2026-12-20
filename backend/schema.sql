@@ -3,6 +3,16 @@ CREATE TABLE IF NOT EXISTS control (
  enabled boolean DEFAULT false, next_run timestamptz, heartbeat timestamptz,
  slots int DEFAULT 27, cooldown timestamptz
 );
+ALTER TABLE control ADD COLUMN IF NOT EXISTS scheduled boolean NOT NULL DEFAULT true;
+-- No scheduled deadline while disabled, including when the initial run finishes.
+CREATE OR REPLACE FUNCTION clear_disabled_deadline() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF NOT NEW.scheduled THEN NEW.next_run := NULL; END IF;
+    RETURN NEW;
+END $$;
+CREATE OR REPLACE TRIGGER disabled_deadline
+BEFORE INSERT OR UPDATE OF next_run, scheduled ON control
+FOR EACH ROW EXECUTE FUNCTION clear_disabled_deadline();
 INSERT INTO control(singleton) VALUES(true) ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS runs (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

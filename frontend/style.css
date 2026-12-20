@@ -21,6 +21,11 @@ button,select{cursor:pointer}
 button,a,tbody tr{transition:transform .18s,background .18s,color .18s,box-shadow .18s}
 button:hover{background:#1d3948;transform:translateY(-2px)}
 button:active{transform:scale(.96)}
+.actions{flex-wrap:wrap;gap:12px}
+#scheduler{display:inline-flex;gap:12px;align-items:center;font-weight:750}
+#scheduler::before{content:"";width:40px;height:22px;border-radius:20px;background:radial-gradient(circle at 11px 50%,#f3f9ff 7px,transparent 8px),#536679}
+#scheduler[aria-checked=true]{color:var(--mint)}
+#scheduler[aria-checked=true]::before{background:radial-gradient(circle at 29px 50%,#082535 7px,transparent 8px),var(--mint)}
 #toggle{background:var(--mint);color:#042528;border:0;font-weight:850;padding:14px 23px}
 #toggle:hover{background:#a0ffe8;box-shadow:0 5px 0 #23615e}
 button:disabled{opacity:.7;cursor:wait}

@@ -123,12 +123,28 @@ def metrics():
 
 @app.post("/api/control/{action}")
 def change(action: str, x_nexus: str = Header()):
-    if x_nexus != "desktop" or action not in ("resume", "pause", "retry"):
+    if x_nexus != "desktop" or action not in (
+        "resume",
+        "pause",
+        "retry",
+        "schedule-on",
+        "schedule-off",
+    ):
         raise HTTPException(400)
     with tx() as c:
         c.execute("SELECT * FROM control FOR UPDATE")
         c.execute("SELECT * FROM runs ORDER BY id DESC LIMIT 1")
         run = c.fetchone()
+        if action in ("schedule-on", "schedule-off"):
+            scheduled = action == "schedule-on"
+            ready = bool(run and (run["ended"] or run["kind"] != "history"))
+            c.execute(
+                """UPDATE control SET scheduled=%s,
+                next_run=CASE WHEN %s AND NOT scheduled THEN now()+interval '30 minutes'
+                              ELSE next_run END""",
+                (scheduled, scheduled and ready),
+            )
+            return {"ok": True}
         if action == "resume" and not run:
             create(c, "history", BEGIN, now().date())
         if action == "retry":
