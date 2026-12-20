@@ -49,6 +49,15 @@ services:
     mem_limit: 512m
     cpus: 1
     command: python -u silver.py
+  silver-reports:
+    <<: *runtime
+    image: nexus-silver:local
+    volumes:
+      - bronze:/bronze:ro
+      - silver:/silver
+    mem_limit: 512m
+    cpus: 1
+    command: python -u silver_reports.py
   audit:
     <<: *runtime
     command: python -u audit.py
@@ -60,9 +69,14 @@ services:
     command: python -u dispatcher.py
   api:
     <<: *runtime
+    image: nexus-api:local
+    build:
+      context: .
+      dockerfile: Dockerfile.api
     ports: ["127.0.0.1:5174:8000"]
     volumes:
       - ./frontend:/srv/frontend:ro
+      - silver:/silver:ro
       - bronze:/bronze:ro
       - ./data/auditoria:/audit:ro
     command: uvicorn api:app --host 0.0.0.0 --port 8000

@@ -1,5 +1,5 @@
 # Nexus
-Extração local Gobi → Bronze e Silver de pedidos e vendas. Configure .env a partir de .env.example com credenciais próprias. Execute `docker compose build worker silver` e depois `docker compose up -d --no-build`. Em instalação nova, abra [Extrações](http://127.0.0.1:5174) e clique em Iniciar carga. A agenda persiste entre reinícios. Mantenha o Docker em execução.
+O [painel de engenharia](http://localhost:5174/) acompanha as 17 fontes da Gobi da Bronze à Silver. Configure .env a partir de .env.example com credenciais próprias. Execute `docker compose build worker silver api` e depois `docker compose up -d --no-build`. Em instalação nova, abra [Extrações](http://127.0.0.1:5174/extracoes.html) e clique em Iniciar carga. A agenda persiste entre reinícios. Mantenha o Docker em execução.
 
 O [Grafana](http://127.0.0.1:3000/d/nexus-bronze) usa admin e GRAFANA_ADMIN_PASSWORD na primeira instalação. O Prometheus consulta a API internamente. A interface é local, sem autenticação de aplicativo. Não exponha as portas à rede.
 
@@ -14,3 +14,6 @@ O serviço silver lê a Bronze em modo somente leitura. O volume nexus_silver co
 O catálogo DuckDB fica em /silver/nexus.duckdb no volume da Silver. A visão vendas_150 relaciona pedidos, clientes, hierarquia comercial e produtos. Para análises use vendas_150, que obtém os atributos de clientes e produtos dos cadastros atuais. Use hierarquia_comercial e vendas_150 com gerente_cod, gerente_nome, coordenador_cod, coordenador_nome, executivo_cod e executivo_nome. Os campos originais de supervisor e vendedor continuam na tabela hierarquia. Os arquivos mensais preservam os campos recebidos para reconciliação. Para verificar as junções e a última posição de cada produto no arquivo original, execute `docker compose run --rm --no-deps -T silver python check_catalog.py`.
 
 Execute `docker compose exec worker python -m unittest` para validar o calendário. Veja [especificação](NEXUS_SPEC.md).
+
+## Exploração local
+Abra [Explorar](http://localhost:5174/#explorar/150/silver) para selecionar relatório e referência. Consulte o [mapa](http://localhost:5174/#mapa) e a [qualidade](http://localhost:5174/#qualidade). O serviço silver-reports complementa silver com 12 fontes. Para reconciliar essas fontes por dia, execute `docker compose run --rm --no-deps -T silver python check_reports.py` após a sincronização.

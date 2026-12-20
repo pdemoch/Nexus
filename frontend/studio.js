@@ -1,0 +1,224 @@
+const $=s=>document.querySelector(s)
+const all=s=>[...document.querySelectorAll(s)]
+const fmt=n=>n==null?'—':Number(n).toLocaleString('pt-BR')
+const bytes=n=>n==null?'—':fmt(+(n/1048576).toFixed(2))+' MiB'
+const when=s=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}):'—'
+const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
+const table=(head,rows,label)=>'<div class="scroll" role="region" tabindex="0" aria-label="'+label+'"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
+const jump=(id,layer,text)=>'<button class="link" data-open="'+id+'" data-layer="'+layer+'">'+text+' ↗</button>'
+const pages={inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Qualidade'}
+let data,route,serial=0,periods=[],page=0,sort=-1,desc=false,fieldMode=false,compare=false,selected=150
+async function api(path,body){
+  const res=await fetch('/api/engineering/'+path,{method:body?'POST':'GET',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:body?JSON.stringify(body):null,cache:'no-store',signal:AbortSignal.timeout(30000)})
+  if(!res.ok)throw Error()
+  return res.json()
+}
+function error(){ $('#notice').textContent='Dados indisponíveis. Clique em Atualizar para tentar novamente.' }
+function stack(){
+ return '<svg class="stack" aria-hidden="true" viewBox="0 0 110 92">'+[36,19,2].map(y=>'<g transform="translate(0 '+y+')"><path class="'+(y===2?'top':'')+'" d="M5 27 55 3 105 27 55 51Z"/></g>').join('')+'</svg>'
+}
+function layer(cls,title,value,info,action,live=false){
+ return '<article class="layer '+cls+'"><header><h2>'+title+'</h2>'+stack()+'</header><div class="num">'+value+'</div><p>'+info+'</p>'+action+(cls==='gold'?'':'<span class="bridge '+(live?'live':'')+'"></span>')+'</article>'
+}
+function home(){
+ const n=Object.keys(data.silver).length
+ const sum=k=>data.reports.reduce((a,r)=>a+(r[k]||0),0)
+ $('#flow').innerHTML=layer('bronze','Bronze',fmt(sum('n'))+' linhas',data.reports.filter(r=>r.parts).length+' relatórios · '+bytes(sum('size')),'<a class="link" href="extracoes.html">Ver extrações ↗</a>',!!data.run&&!data.run.ended)+
+ layer('silver','Silver',n+' de '+data.reports.length,'Relatórios publicados · '+bytes(data.silverBytes),n?jump(150,'silver','Explorar Silver'):'Aguardando processamento')+
+ layer('gold','Gold','Planejada','Indicadores do planejamento anual','<a class="link" href="#qualidade">Verificar qualidade ↗</a>')
+ catalog()
+}
+function catalog(){
+ const term=$('#filter').value.toLowerCase().trim(),stage=$('#stage').value
+ const items=data.reports.filter(r=>(r.id+' '+r.name).toLowerCase().includes(term)&&(!stage||!!data.silver[r.id]===(stage==='silver')))
+ $('#catalog').innerHTML=items.length?table(['Relatório','Bronze · linhas','Silver · linhas','Volume Bronze','Última coleta'],items.map(r=>[
+ jump(r.id,'bronze','<code>'+r.id+'</code>'+esc(r.name)),fmt(r.n),data.silver[r.id]?jump(r.id,'silver',fmt(data.silver[r.id].rows)):'<span class="warm">Pendente</span>',bytes(r.size),when(r.latest)
+ ]),'Catálogo'):'<p>Nenhum relatório encontrado.</p>'
+}
+$('#filter').oninput=catalog
+$('#stage').onchange=catalog
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('[data-open]')
+ if(!btn)return
+ location.hash='explorar/'+btn.dataset.open+'/'+btn.dataset.layer
+})
+function resetSearch(){
+ page=0;sort=-1;desc=false
+ $('#term').value=''
+ $('#column').innerHTML='<option value="-1">Todos os campos</option>'
+}
+async function explore(id,layer){
+ const seq=++serial
+ resetSearch()
+ $('#records').replaceChildren()
+ $('#comparison').replaceChildren()
+ $('#count').textContent='Buscando períodos…'
+ $('#report').innerHTML=data.reports.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')
+ $('#report').value=id
+ $('#layer').value=data.silver[id]?layer:'bronze'
+ $('#layer').options[1].disabled=!data.silver[id]
+ $('#compare').disabled=!data.silver[id]
+ compare=false
+ $('#compare').setAttribute('aria-pressed','false')
+ $('#grain').textContent=data.reports.find(r=>r.id===id).grain
+ $('#period').disabled=true
+ try{
+   const available=await api('periods/'+id)
+   if(seq!==serial)return
+   periods=available
+   $('#period').innerHTML=periods.map(p=>'<option value="'+esc(p.period)+'">'+(p.period==='current'?'Atual':p.period.split('-').reverse().join('/'))+' · '+fmt(p.rows_count)+'</option>').join('')
+   const last=periods.find(p=>p.rows_count)
+   if(last)$('#period').value=last.period
+   $('#period').disabled=!available.length
+   await records()
+ }catch{if(seq===serial){error();$('#count').textContent='Sem períodos disponíveis.'}}
+}
+async function records(){
+ const seq=++serial
+ const report=Number($('#report').value),layer=$('#layer').value,period=$('#period').value
+ $('#records').replaceChildren()
+ $('#comparison').replaceChildren()
+ $('#prev').disabled=$('#next').disabled=true
+ $('#notice').textContent=''
+ $('#count').textContent=period?'Consultando…':'Sem partições disponíveis.'
+ if(!period)return
+ const arg={report,layer,period,page,sort,desc,query:$('#term').value.trim(),column:Number($('#column').value)}
+ try{
+   const [res,other,clean]=await Promise.all([api('page',arg),compare?api('page',{report,period,layer:layer==='silver'?'bronze':'silver'}):null,compare&&arg.query?api('page',{report,period,layer}):null])
+   if(seq!==serial)return
+   if(other){
+     const pair=layer==='bronze'?[clean||res,other]:[other,clean||res]
+     const cols=pair.map(v=>new Map(v.fields.map(f=>[f.name,f])))
+     const names=[...new Set(cols.flatMap(m=>[...m.keys()]))]
+     const rows=names.map(name=>[esc(name),...cols.flatMap(m=>{
+       const f=m.get(name)
+       return f?[esc(f.type),fmt(f.blank)]:['—','—']
+     })])
+     $('#comparison').innerHTML=pair.map((v,i)=>'<article class="panel"><small>'+(i?'Silver':'Bronze')+'</small><h2>'+fmt(v.total)+' linhas</h2><p>'+v.fields.length+' campos de leitura · '+(i?'Transformação local':'Origem Gobi')+'</p></article>').join('')+
+       '<details><summary>Comparar campos da referência inteira</summary><p>A Bronze é lida como texto para preservar códigos. A posição no arquivo é indicada por ordinality. O traço indica campo ausente.</p>'+table(['Campo','Bronze','Vazios','Silver','Vazios'],rows,'Comparação por campo')+'</details>'
+   }
+   $('#column').innerHTML='<option value="-1">Todos os campos</option>'+res.fields.map((f,i)=>'<option value="'+i+'">'+esc(f.name)+'</option>').join('')
+   $('#column').value=arg.column
+   if(fieldMode){
+     $('#records').innerHTML=res.fields.length?table(['Campo','Descrição','Tipo de leitura','Vazios no filtro'],res.fields.map(f=>[esc(f.name),esc(f.label),esc(f.type),fmt(f.blank)]),'Campos e tipos'):'<p>Referência sem campos.</p>'
+   }else if(res.rows.length){
+     const head=res.fields.map((f,i)=>'<button data-sort="'+i+'" title="'+esc(f.type)+'">'+esc(f.name)+(sort===i?(desc?' ↓':' ↑'):' ↕')+'</button>')
+     $('#records').innerHTML=table(head,res.rows.map(row=>row.map(v=>v==null||v===''?'<span class="warm">—</span>':esc(v))),'Registros')
+     all('[data-sort]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.sort);desc=i===sort?!desc:false;sort=i;page=0;records()})
+   }else $('#records').innerHTML='<p>Nenhum registro encontrado para esta seleção.</p>'
+   $('#count').textContent=fmt(res.total)+' registros'+(res.total&&!fieldMode?' · Página '+(page+1)+' de '+fmt(Math.ceil(res.total/25)):'')
+   $('#prev').disabled=fieldMode||page===0
+   $('#next').disabled=fieldMode||(page+1)*25>=res.total
+ }catch{if(seq===serial){error();$('#count').textContent='Consulta interrompida.'}}
+}
+$('#report').onchange=()=>{location.hash='explorar/'+$('#report').value+'/'+(data.silver[$('#report').value]?$('#layer').value:'bronze')}
+$('#period').onchange=()=>{resetSearch();records()}
+$('#layer').onchange=()=>{history.replaceState(null,'','#explorar/'+$('#report').value+'/'+$('#layer').value);resetSearch();records()}
+$('#find').onsubmit=e=>{e.preventDefault();page=0;records()}
+$('#prev').onclick=()=>{page--;records()}
+$('#next').onclick=()=>{page++;records()}
+$('#fields').onclick=()=>{fieldMode=!fieldMode;$('#fields').setAttribute('aria-pressed',fieldMode);records()}
+$('#compare').onclick=()=>{compare=!compare;$('#compare').setAttribute('aria-pressed',compare);records()}
+function quality(){
+ const r=data.reports.find(x=>x.id===150),q=data.quality
+ const meta=data.materializations||{}
+ const extraErrors=Object.values(meta).reduce((n,x)=>n+Object.keys(x.errors).length,0)
+ const list=data.reports.map(r=>{
+    const info=meta[r.id],sv=data.silver[r.id]
+    const delta=sv?sv.rows-(r.n||0):null
+    const message=!sv?(info?'Verificar carga':'Aguardando'):r.id===152?'Último por código':delta===0?'Contagem igual':'Revisar diferença'
+    return [jump(r.id,'bronze',r.id+' · '+esc(r.name)),fmt(r.n),fmt(sv?.rows),fmt(delta),fmt(info?.invalidDates),message]
+ })
+ $('#validation').innerHTML='<h2>Reconciliação por relatório</h2><p>Datas inválidas permanecem em colunas auxiliares. O traço indica uma verificação indisponível.</p>'+table(['Relatório','Bronze','Silver','Diferença','Datas inválidas','Regra'],list,'Reconciliação')
+ const values=[['Linhas do 150 na Bronze',r.n],['Linhas do 150 na Silver',data.silver[150]?.rows],['IDs repetidos preservados',q.repeated],['Vendas com gerente na coordenação',q.manager],['Vendas sem coordenador',q.noCoordinator],['Vendas sem executivo',q.noExecutive],['Bonificações',q.bonus],['Meses ou cadastros com erro',data.sync?Object.keys(data.sync.errors).length+extraErrors:null]]
+ $('#checks').innerHTML=values.map(([name,n])=>'<article class="panel">'+name+'<p class="num">'+fmt(n)+'</p></article>').join('')+'<article class="panel">Última verificação da Silver<p>'+when(data.sync?.timestamp*1000)+'</p>'+jump(150,'silver','Conferir pedidos')+'</article>'
+}
+let scale=1,x=0,y=0,drag
+const canvas=$('#canvas')
+function move(){
+ $('#scene').style.transform='translate(-50%,-50%) translate('+x+'px,'+y+'px) scale('+scale+')'
+ $('#reset').textContent=Math.round(scale*100)+'%'
+}
+function reset(){x=y=0;scale=Math.min(1,canvas.clientWidth/800,370/$('#scene').offsetHeight);move()}
+$('#reset').onclick=reset
+$('#plus').onclick=()=>{scale=Math.min(1.8,scale+.15);move()}
+$('#minus').onclick=()=>{scale=Math.max(.35,scale-.15);move()}
+canvas.onpointerdown=e=>{if(!e.target.closest('button')){drag=[e.clientX-x,e.clientY-y];canvas.setPointerCapture(e.pointerId)}}
+canvas.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];move()}}
+canvas.onlostpointercapture=()=>drag=null
+canvas.onkeydown=e=>{
+ const delta={ArrowUp:[0,-25],ArrowDown:[0,25],ArrowLeft:[-25,0],ArrowRight:[25,0]}[e.key]
+ if(delta){e.preventDefault();x+=delta[0];y+=delta[1];move()}
+}
+function map(){
+ const ids=data.reports.filter(r=>data.silver[r.id])
+ $('#center').innerHTML=ids.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')
+ $('#center').value=selected
+ const links=data.links.filter(l=>l.from===selected||l.to===selected)
+ const targets=[...new Set(links.map(l=>l.to===selected?l.from:l.to))]
+ const n=Math.max(1,Math.ceil(targets.length/2))
+ const height=Math.max(350,n*94+20)
+ const cy=height/2
+ const nodes=[[selected,290,cy-39]]
+ const wires=[]
+ targets.forEach((id,i)=>{
+   const side=i%2
+   const count=side?Math.floor(targets.length/2):n
+   const y=(Math.floor(i/2)+.5)*height/count
+   nodes.push([id,side?568:12,y-39])
+   const x=side?490:290,k=side?568:212
+   wires.push('<path class="active" d="M'+x+' '+cy+' C'+(x+k)/2+' '+cy+' '+(x+k)/2+' '+y+' '+k+' '+y+'"/>')
+ })
+ $('#scene').style.height=height+'px'
+ $('#scene').innerHTML='<svg aria-hidden="true">'+wires.join('')+'</svg>'+nodes.filter(([id])=>data.silver[id]).map(([id,left,top])=>'<button class="node" style="left:'+left+'px;top:'+top+'px" data-node="'+id+'"><code>'+id+'</code>'+esc(data.reports.find(r=>r.id===id).name)+'</button>').join('')
+ all('[data-node]').forEach(b=>b.onclick=()=>{selected=Number(b.dataset.node);map();$('[data-node="'+selected+'"]').focus({preventScroll:true})})
+ reset();edges()
+}
+$('#center').onchange=()=>{selected=Number($('#center').value);map()}
+function edges(){
+ const related=new Set()
+ const matches=data.links.filter((l,i)=>{
+   const active=l.from===selected||l.to===selected
+
+   if(active){related.add(l.from);related.add(l.to)}
+   return active
+ })
+ all('[data-node]').forEach(b=>{
+   b.setAttribute('aria-pressed',Number(b.dataset.node)===selected)
+   b.classList.toggle('related',related.has(Number(b.dataset.node)))
+ })
+ $('#edges').innerHTML=matches.length?table(['Origem','Destino','Vínculos','Cobertura'],matches.map(l=>[jump(l.from,'silver',(l.candidate?'Hipótese · ':'')+l.from+' · '+l.left),jump(l.to,'silver',l.to+' · '+l.right),fmt(l.matched)+' / '+fmt(l.total),l.total?fmt(+(100*l.matched/l.total).toFixed(3))+'%':'—']),'Vínculos da tabela'):'<p>Sem vínculos publicados nesta camada.</p>'
+}
+function show(){
+ if(!data)return
+ ++serial
+ const [key,id,layer]=location.hash.slice(1).split('/')
+ route=Object.hasOwn(pages,key)?key:'inicio'
+ $('#notice').textContent=''
+ for(const name of Object.keys(pages))$('#'+name).hidden=name!==route
+ all('nav a').forEach(a=>a.hash==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
+ $('h1').textContent=pages[route]
+ document.title='Nexus · '+pages[route]
+ if(route==='inicio')home()
+ if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
+ if(route==='mapa')map()
+ if(route==='qualidade')quality()
+ window.scrollTo(0,0)
+}
+async function load(){
+ $('#reload').disabled=true
+ try{
+   data=await api('overview')
+   $('#stamp').textContent='Consulta · '+when(Date.now())
+   show()
+ }catch{error()}finally{$('#reload').disabled=false}
+}
+$('#collapse').onclick=()=>{
+ const mini=document.body.classList.toggle('mini')
+ $('#collapse').setAttribute('aria-expanded',!mini)
+ $('#collapse').setAttribute('aria-label',mini?'Expandir menu':'Recolher menu')
+ $('#collapse').textContent=mini?'›':'‹'
+}
+$('#reload').onclick=()=>route==='explorar'&&$('#period').value?records():load()
+window.onhashchange=show
+load()
