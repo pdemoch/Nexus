@@ -78,7 +78,7 @@ def create(c, kind, first, last):
     )
     run = c.fetchone()["id"]
     tasks = plan(first, last)
-    if kind == "history":
+    if kind in ("history", "weekly"):
         c.execute("""SELECT t.period FROM partitions p JOIN tasks t ON p.task=t.id
             WHERE t.report=619 AND t.status='done' ORDER BY t.seconds DESC""")
         order = {r["period"]: i for i, r in enumerate(c)}

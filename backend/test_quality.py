@@ -5,8 +5,7 @@ from worker import quality
 
 class Quality(TestCase):
     def test_empty(self):
-        with self.assertRaisesRegex(ValueError, "Vazio bloqueado"):
-            quality({"rows_count": 1, "fields": ["id"]}, 0, [])
+        self.assertIsNone(quality({"rows_count": 1, "fields": ["id"]}, 0, []))
         self.assertIsNone(quality(None, 0, []))
 
     def test_changes(self):

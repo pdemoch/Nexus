@@ -29,7 +29,7 @@
 <div id="matrix"></div><p id="workerInfo">Selecione um worker para ver a tarefa.</p>
 <div class="line"><span>Linhas na Bronze</span><strong id="rows">—</strong></div></div>
 </section>
-<div class="foot"><span id="schedule"></span><span id="fail"></span></div><div id="alerts" role="status"></div>
+<div class="foot"><span id="schedule"></span><span id="fail"></span></div><details><summary>Como funciona a agenda?</summary><p>A cada 30 minutos, o Nexus consulta os três meses anteriores e o mês atual. No primeiro ciclo a partir das 03h de Brasília, consulta os 12 meses anteriores e o mês atual. Aos domingos, essa revisão inclui todo o histórico desde 01/01/2021. Cada ciclo inclui os snapshots. Se uma carga demorar mais de 30 minutos, a próxima aguarda sua conclusão.</p></details><div id="alerts" role="status"></div>
 <nav aria-label="Dados da extração"><button data-view="reports" aria-pressed="true">Relatórios</button><button data-view="workers" aria-pressed="false">Workers</button><button data-view="disk" aria-pressed="false">Armazenamento</button></nav>
 <div id="reports"><div class="line filters"><select aria-label="Filtrar por estado"><option value="">Todos os estados</option><option>Extraindo</option><option>Na fila</option><option>Concluído</option><option>Atenção</option></select>
 <input type="search" aria-label="Filtrar relatórios" placeholder="Buscar nome ou código"></div>

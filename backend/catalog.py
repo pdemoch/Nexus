@@ -28,9 +28,18 @@ def now():
     return datetime.now(ZONE)
 
 
-def start(day):
-    y, m = divmod(day.year * 12 + day.month - 1 - 3, 12)
+def start(day, months=3):
+    y, m = divmod(day.year * 12 + day.month - 1 - months, 12)
     return max(BEGIN, date(y, m + 1, 1))
+
+
+def window(stamp, expanded):
+    day = stamp.astimezone(ZONE)
+    if day.hour < 3 or expanded:
+        return "rolling", start(day.date())
+    if day.weekday() == 6:
+        return "weekly", BEGIN
+    return "daily", start(day.date(), 12)
 
 
 def plan(first, last):

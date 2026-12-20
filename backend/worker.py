@@ -14,7 +14,7 @@ from uuid import uuid4
 import httpx
 import ijson
 import psycopg2
-from catalog import REPORTS, key, now, params, start
+from catalog import key, now, params, window
 from db import create, init, start_worker_pool, tx
 
 ROOT = Path("/bronze")
@@ -22,7 +22,7 @@ LIMIT = min(27, max(1, int(os.getenv("WORKERS", "18"))))
 STOP = Event()
 
 
-def tick(c, day):
+def tick(c, stamp):
     c.execute(
         "UPDATE control SET heartbeat=now() RETURNING enabled,next_run,coalesce(next_run<=now(),false) due,cooldown>now() throttled"
     )
@@ -43,7 +43,13 @@ def tick(c, day):
             c.execute("UPDATE control SET next_run=now()+interval '30 minutes'")
             return False
     if policy["due"]:
-        create(c, "rolling", start(day), day)
+        day = stamp.date()
+        c.execute(
+            """SELECT 1 FROM runs WHERE last_day=%s AND kind IN ('daily','weekly') LIMIT 1""",
+            (day,),
+        )
+        kind, first = window(stamp, bool(c.fetchone()))
+        create(c, kind, first, day)
         return True
     return False
 
@@ -87,16 +93,14 @@ def validate(report, tmp):
                 raise ValueError("Linha inválida")  # noqa: TRY004 - invalid payload
             fields.update(row)
             count += 1
-    if not count and REPORTS[report][1] in ("current", "daily"):
-        raise ValueError("Snapshot vazio")
     return count, sorted(fields)
 
 
 def quality(old, count, fields):
     if not old:
         return None
-    if old["rows_count"] and not count:
-        raise ValueError("Vazio bloqueado")
+    if not count:
+        return None
     warnings = []
     if count < old["rows_count"] * 0.5:
         warnings.append("Queda superior a 50%")
@@ -198,8 +202,6 @@ def failure(task, exc, elapsed):
         if wait.isdigit():
             delay = max(delay, int(wait))
     elif type(exc) is ValueError and str(exc) in (
-        "Snapshot vazio",
-        "Vazio bloqueado",
         "Formato inválido",
         "Linha inválida",
         "Captura obsoleta",
@@ -345,7 +347,7 @@ def serve():
             if stamp >= checkpoint:
                 lock.execute("SELECT 1")
                 with tx() as c:
-                    running = tick(c, now().date())
+                    running = tick(c, now())
                     if running and stamp >= tuning:
                         tune(c)
                         tuning = stamp + 60

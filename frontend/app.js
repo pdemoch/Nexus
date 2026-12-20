@@ -46,7 +46,7 @@ function draw({reports,control:c,run:r,workers=[],eta}){
   $('#percent').textContent=fmt(+pct.toFixed(2))+'%'
   $('#orbit').style.strokeDasharray=pct+' 100'
   $('#level').style.transform='translateY('+(pct===0?284:pct===100?-2:267-2.56*pct)+'px)'
-  $('#title').textContent=r?.kind==='rolling'?'Atualização':'Carga inicial'
+  $('#title').textContent=({rolling:'Atualização',daily:'Revisão diária',weekly:'Revisão semanal',history:'Carga completa'})[r?.kind]||'Carga inicial'
   $('#dates').textContent=r?date(r.first_day)+' — '+date(r.last_day):'Desde 01/01/2021'
   $('#count').textContent=fmt(done)+' de '+fmt(total)+' tarefas concluídas'
   $('#estimate').textContent=!c.enabled||!c.alive||!r||r.ended?'':eta>0?'Término estimado em '+time(new Date(Date.now()+eta*1000)):'Calculando previsão…'
