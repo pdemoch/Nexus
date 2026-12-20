@@ -38,7 +38,7 @@ def build():
              when bool_or(h.bloqueado='ATIVO') then 'ATIVO' else 'SEM STATUS' end as status_cliente
             from cad.clientes cc left join cad.hierarquia_comercial h on cc.a1_cod=h.cod and cc.a1_loja=h.loja
             where nullif(a1_cgc,'') is not null group by 1)
-        select a.rid,a.e5_data dia,a.e5_valor valor,a.e5_tipodoc tipo,a.e5_motbx motivo,
+        select a.rid,a.e5_data dia,a.e5_valor valor,a.e5_vldesco desconto_informado,a.e5_tipodoc tipo,a.e5_motbx motivo,
         a.e5_numero documento,a.e5_filial filial,a.e5_prefixo serie,a.e5_tipo especie,
         a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,
         case when a.classe='Somente receber' then 'PMR' when a.classe='Somente pagar' then 'PMP' end rota,
@@ -57,17 +57,25 @@ def build():
         left join status_cgc sc on sc.a1_cgc=c.a1_cgc
         left join cad.fornecedores f on a.e5_clifor=f.a2_cod and a.e5_loja=f.a2_loja
         """)
+        db.execute("""
+        create temp table tipos_nf as
+          select 'PMR' as destino, f2_filial, f2_serie, f2_doc, f2_cliente, f2_loja, f2_emissao,
+          string_agg(distinct coalesce(nullif(p.Tipo,''),'Sem cadastro'),'|' order by coalesce(nullif(p.Tipo,''),'Sem cadastro')) produtos
+          from s595 left join cad.produtos p on d2_cod=p.Codigo group by all
+        """)
         db.execute(f"""
         copy (
           with risco as (
             select distinct chave from base where tipo in ('ES','E2','V2') and chave is not null
           )
-          select b.*,dia-emissao dias,
+          select b.*,t.produtos,risco.chave is not null revisar,dia-emissao dias,
             case when tratamento not in ('Candidato PMR','Candidato PMP') then tratamento
                  when risco.chave is not null then 'Revisar estorno ou carteira descontada'
                  when emissao is null or dia<emissao then 'Revisar emissão'
                  else 'Incluído' end situacao
           from base b left join risco on b.chave=risco.chave
+          left join tipos_nf t on b.rota=t.destino and b.filial=t.f2_filial and b.serie=t.f2_serie
+          and b.nf=t.f2_doc and b.codigo=t.f2_cliente and b.loja=t.f2_loja and b.emissao=t.f2_emissao
         ) to '{tmp}' (format parquet,compression zstd)
         """)
         expected = db.sql("select count(*),sum(e5_valor) from m").fetchone()

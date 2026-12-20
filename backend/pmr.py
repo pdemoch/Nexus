@@ -17,6 +17,9 @@ from starlette.background import BackgroundTask
 router = APIRouter(prefix="/api/engineering")
 
 FACETS = (
+    "filial",
+    "especie",
+    "tipo",
     "regional",
     "segmento",
     "status_cliente",
@@ -32,7 +35,10 @@ MONTH = r"^[1-9][0-9]{3}-(0[1-9]|1[012])$"
 class Query(BaseModel):
     start: str = Field(pattern=MONTH)
     end: str = Field(pattern=MONTH)
-    filters: dict[str, list[str]] = Field(default_factory=dict, max_length=8)
+    filters: dict[str, list[str]] = Field(default_factory=dict, max_length=16)
+    types: list[str] = Field(
+        default_factory=lambda: ["VL", "BL"], min_length=1, max_length=40
+    )
     search: str = Field("", max_length=100)
     client: str | None = Field(None, max_length=512)
     sort: str = ""
@@ -77,6 +83,13 @@ def options():
                 ).fetchall()
             ]
             for k in FACETS
+        } | {
+            "produtos": [
+                r[0]
+                for r in db.sql(
+                    """select distinct unnest(string_split(coalesce(produtos,'Sem cadastro'),'|')) from gold where rota='PMR' order by 1"""
+                ).fetchall()
+            ]
         }
 
 
@@ -89,7 +102,7 @@ STATS = f"""count(peso) movimentos,sum(peso) total,{rate("dias")} realizado,
 DETAIL = """select cliente,cnpj,codigo,loja,regional,segmento,status_cliente,gerente_nome,coordenador_nome,executivo_nome,
 filial,serie,coalesce(nf,documento) nota,parcela,emissao,valor_titulo,valor_nf,contratado,vencimento,dia,valor,peso,
 case when peso is not null then dias end realizado,vencimento-emissao venc,contratado-emissao previsto,
-dia-vencimento atraso,tipo,motivo,situacao,sequencia"""
+dia-vencimento atraso,produtos,especie,tipo,motivo,situacao,sequencia"""
 
 
 def export(db):
@@ -114,8 +127,7 @@ def export(db):
         raise
 
 
-@router.post("/pmr")
-def pmr(p: Query):
+def prepare_base(db, p: Query, key=None):
     start = date.fromisoformat(p.start + "-01")
     end = date.fromisoformat(p.end + "-01")
     end = end.replace(day=monthrange(end.year, end.month)[1])
@@ -124,6 +136,11 @@ def pmr(p: Query):
     args = [start, end, p.search]
     where = """rota='PMR' and dia between ? and ? and contains(lower(concat_ws(' ',nome,cnpj,codigo,documento,nf)),lower(?))"""
     for k, v in p.filters.items():
+        if k == "produtos" and len(v) <= 100:
+            if v:
+                where += " and list_has_any(string_split(coalesce(produtos,'Sem cadastro'),'|'),?::varchar[])"
+                args.append(v)
+            continue
         if k not in FACETS or len(v) > 5000:
             raise HTTPException(422)
         if v:
@@ -135,12 +152,33 @@ def pmr(p: Query):
     if p.client:
         where += f" and {name}=?"
         args.append(p.client)
+    if key is not None:
+        where += " and chave=?"
+        args.append(key)
+    db.execute(
+        f"""create temp table base as with selected as (
+        select * from gold where {where}
+    ), decisions as (
+        select * exclude(situacao),{name} cliente,
+        case when tipo in ('ES','E2') then 'Fora · estorno'
+             when not coalesce(list_contains(?::varchar[],tipo),false) then 'Fora · tipo desmarcado'
+             when revisar then 'Fora · título com estorno ou carteira descontada'
+             when emissao is null then 'Fora · sem emissão de NF vinculada'
+             when dias<0 then 'Fora · anterior à emissão'
+             when valor is null or valor<=0 then 'Fora · valor ausente ou não positivo'
+             when tipo in ('VL','BL') and motivo='CMP' then 'Fora · baixa por compensação'
+             else 'Incluído' end situacao
+        from selected)
+        select *,case when situacao='Incluído' then valor end peso from decisions""",
+        [*args, p.types],
+    )
+    return start, end
+
+
+@router.post("/pmr")
+def pmr(p: Query):
     with connection() as db:
-        db.execute(
-            f"""create temp table base as select *,{name} cliente,
-            case when situacao='Incluído' then valor end peso from gold where {where}""",
-            args,
-        )
+        start, end = prepare_base(db, p)
         if p.excel:
             return export(db)
         summary = rows(
@@ -194,19 +232,24 @@ def pmr(p: Query):
 
 
 class Title(BaseModel):
+    query: Query | None = None
     key: str = Field(max_length=1024)
 
 
 @router.post("/pmr/title")
 def title(p: Title):
     with connection() as db:
+        q = p.query or Query(start="1000-01", end="9999-12")
+        prepare_base(db, q, p.key)
         history = rows(
             db,
-            """select dia,tipo,motivo,valor,situacao,sequencia,documento,parcela,
+            """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,
+        case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
+        else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
         emissao,titulo,vencimento,contratado,dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
-        cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from gold
+        cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from gold left join (select rid,situacao decisao,peso from base) using(rid)
         where chave=? and rota='PMR' order by dia,sequencia,rid""",
-            [p.key],
+            [q.start, q.end, p.key],
         )
         if not history:
             raise HTTPException(404)
@@ -216,7 +259,7 @@ def title(p: Title):
             db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
             items = rows(
                 db,
-                """select d2_item item,d2_cod codigo,p.Descricao descricao,d2_quant quantidade,
+                """select d2_item item,d2_cod codigo,p.Tipo produto,p.Descricao descricao,d2_quant quantidade,
             d2_um unidade,d2_total/nullif(d2_quant,0) unitario,d2_total total,d2_lotectl lote
             from read_parquet('/silver/595/*.parquet') left join cad.produtos p on d2_cod=p.Codigo
             where f2_filial=? and f2_serie=? and f2_doc=? and f2_cliente=? and f2_loja=? and f2_emissao=?

@@ -22,3 +22,5 @@ Financeiro apresenta uma prévia mensal de PMR e PMP, com navegação por contra
 
 ## Painel de recebimentos
 Em Financeiro, o PMR abre nos seis meses fechados anteriores ao mês corrente em Brasília. As cores identificam recebimento, vencimento real e prazo contratual. As barras representam reais e as linhas representam dias. Foco, clique ou ponteiro exibem os valores de cada mês e regional. O ranking abre os documentos e o histórico com itens. Edge, teclado, Escape, movimento reduzido, largura estreita, erro e vazio testados. Axe sem violações nas superfícies testadas e Impeccable sem achados.
+
+PMR · 20/12/2026. Edge com teclado, consulta, seleção de compensação e produto, abertura de cliente e título, Escape, PMP, estado vazio e erro induzido. Tela de 390 px com movimento reduzido nos estados vazio e erro. Axe sem violações nas sete superfícies após correção da hierarquia de títulos. Detector Impeccable sem ocorrências. Excel conferido com duas regionais e simulação de compensações.

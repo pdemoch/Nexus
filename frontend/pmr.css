@@ -30,3 +30,10 @@
 #pmrResults .scroll td:first-child{max-width:340px;white-space:normal}
 #pmrResults h2{scroll-margin-top:20px}
 #titleHistory h3{margin-top:24px}
+
+#pmrDims .rules{grid-column:1/-1}
+#pmrDims .weights{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:6px;margin:12px 0}
+#pmrDims .weights label{gap:8px;flex-wrap:wrap;border:1px solid var(--line);padding:10px;border-radius:10px;cursor:pointer}
+#pmrDims label:has(:checked){color:var(--mint);background:#163449}
+#pmrDims label:focus-within{outline:2px solid var(--mint);outline-offset:-2px}
+#pmrDims label input[type=text]{min-width:0;flex:1}
