@@ -3,7 +3,23 @@
 import unittest
 
 import duckdb
-from finance_gold import link_reversals
+from finance_gold import link_reversals, original_receipts
+
+
+class Comparison(unittest.TestCase):
+    def test_original_weights(self):
+        with duckdb.connect() as db:
+            db.execute("""
+                create table base as select *, 'NF' especie, '01' filial,'2' serie,
+                    '42' documento, '' parcela, 'A' fornecedor_se5, '01' loja, 10 data_nf_comparativo
+                from (values (1,'VL',100,5,9,1), (2,'ES',100,0,14,1),
+                             (3,'DC',5,0,12,1), (4,'CP',20,0,13,2),
+                             (5,'VL',10,10,13,3), (6,'DC',5,0,14,4))
+                t(rid,tipo,valor,desconto_informado,dia,sequencia)
+            """)
+            original_receipts(db)
+            self.assertEqual(db.sql("select * from original_receipts order by rid").fetchall(),
+                             [(1, 95, 0), (4, 20, 3), (6, 5, 4)])
 
 
 class Reversals(unittest.TestCase):

@@ -270,10 +270,12 @@ async function render(){
  const token=++serial
  $('#pmrExcel').disabled=true
  $('#pmrApplied').textContent=rangeText()
+ if(!pay)$('#comparisonResult').textContent='Calculando o comparativo…'
  content.innerHTML='<p role="status">Calculando os prazos…</p>'
  try{
   const r=await api(labelsUI.api,{...params,page:index,sort:order,desc:descending})
   if(token!==serial)return
+  if(!pay)$('#comparisonResult').innerHTML=receiptComparison(r.comparison,rangeText())
   const s=r.summary
   regionOptions(r.region_options)
   if(s.movimentos)r.months=monthSeries(r.months,params)
@@ -282,7 +284,7 @@ async function render(){
    '<div><span>'+listCols.total+' no '+metric+'</span><strong>'+money(s.total)+'</strong></div></div>'+
    (pay?bankPanel(r.banks,metric):'')+
 
-   (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+(pay?"":impact(r.regions))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
+   (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
    '<div class="line"><h2>'+(pay?'Fornecedores':'Ranking por razão social')+'</h2>'+(pay?'<p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p>':'')+'</div>'+
    (r.items.length?grid(r.items):'<p role="status">Sem '+labelsUI.events+' no período para esta consulta.</p>')+
    '<div class="line"><button id="pPrev">← Anterior</button><span>Página '+(index+1)+'</span><button id="pNext">Próxima →</button></div>'
@@ -306,7 +308,10 @@ async function render(){
    const body=expand(b)
    if(body)dossier(body,r.items[+b.dataset.openpmr].cliente)
   })
- }catch(e){if(token===serial)content.innerHTML='<p role="alert">Falha ao consultar o '+metric+'. Confira o período e tente novamente.</p>'}
+ }catch(e){
+  if(token!==serial)return
+  if(!pay)$('#comparisonResult').textContent='Comparativo indisponível. Gere o PMR novamente.'
+  content.innerHTML='<p role="alert">Falha ao consultar o '+metric+'. Confira o período e tente novamente.</p>'}
 }
 const profiles={
  PMR:{api:'pmr',party:'Cliente',amount:'Recebido',verb:'recebido',events:'recebimentos',group:'regional',groups:'regionais',all:'Todas as regionais',origin:'do título',direction:'entrada',invoice:'saída',ledger:'SE1'},
@@ -333,6 +338,7 @@ window.renderFinance=kind=>{
   detailCols.codigo=labelsUI.party
   detailCols.peso='No '+kind
   $('#pmrConcept').hidden=pay
+  $('#pmrComparison').hidden=pay
   $('#pmpConcept').hidden=!pay
   $('#pmrSearchLabel').textContent=labelsUI.party+' ou documento'
   $('#pmrApply').textContent='Gerar '+kind

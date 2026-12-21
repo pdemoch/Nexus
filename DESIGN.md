@@ -25,7 +25,7 @@ Em Financeiro, o PMR abre nos seis meses fechados anteriores ao mês corrente em
 
 PMR · 20/12/2026. Edge com teclado, consulta, seleção de compensação e produto, abertura de cliente e título, Escape, PMP, estado vazio e erro induzido. Tela de 390 px com movimento reduzido nos estados vazio e erro. Axe sem violações nas sete superfícies após correção da hierarquia de títulos. Detector Impeccable sem ocorrências. Excel conferido com duas regionais e simulação de compensações.
 
-PMR · Comparação em linha, curva mensal e barras horizontais ordenadas por prazo. Mouse ou foco exibe os detalhes junto ao ponto. Cliente e documento expandem abaixo da linha, com tabelas locais. Edge 1440 × 960, alternância dos três cenários, foco, Enter, Escape, consulta, filtros, cliente, documento e PMP verificados. Vazio e erro testados a 390 px com movimento reduzido. Axe sem violações nas sete verificações e detector Impeccable sem achados.
+PMR · Comparação em linha, curva mensal e barras horizontais ordenadas por prazo. Mouse ou foco exibe os detalhes junto ao ponto. Cliente e documento expandem abaixo da linha, com tabelas locais. Edge 1440 × 960, foco, Enter, Escape, consulta, filtros, cliente, documento e PMP verificados. Vazio e erro testados a 390 px com movimento reduzido. Axe sem violações nas sete verificações e detector Impeccable sem achados.
 
 21/12/2026 · PMR de caixa substitui a comparação no painel. Edge confirmou os seis pontos mensais sem rolagem horizontal nas larguras 1024, 1280, 1366 e 1440. Testados consulta, carregamento, foco, Enter, Escape, expansão, dicas de mês e regional, PMP, vazio e erro a 390 px com movimento reduzido. Axe e Impeccable sem ocorrências.
 
@@ -68,3 +68,9 @@ A visão geral conecta as fontes da Silver a dois destinos da Gold, com período
 Edge em desktop e a 390 px, com teclado e redução de movimento. Verificados visão geral, grafo PMR, valores e aberturas do PMR, passagem ao PMP, dossiê, vazio e erro simulado. Axe sem violações nas superfícies verificadas e detector Impeccable sem achados.
 
 Em 21/12/2026, Edge e axe sem violações nas verificações de Conceito, bancos, estorno, tela estreita, carregamento, vazio e erro. Verificados teclado, foco, movimento reduzido e abertura do título. Detector Impeccable sem achados.
+
+### PMR e Comparativo
+
+Conceito e Comparativo são aberturas independentes acima dos filtros. Comparativo apresenta os filtros aplicados, a diferença de prazos, os valores por tipo e os critérios das duas versões. Usar a coluna atual como referência oficial. A sequência abaixo dos indicadores é gráfico mensal, regionais e ranking com dossiê em linha.
+
+Em 21/12/2026, o Edge exibiu as duas tabelas e atualizou a busca por documento. Axe sem violações em Conceito, Comparativo, largura de 390 px, bancos, estorno, vazio e erro. Verificados foco, Enter e movimento reduzido. Detector Impeccable sem achados.

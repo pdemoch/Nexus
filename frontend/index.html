@@ -45,8 +45,24 @@
 <h3>Como ler o gráfico</h3>
 <p>As barras mostram o dinheiro recebido. A linha do PMR mostra o tempo até a entrada em caixa. As outras linhas mostram os dias da emissão até o vencimento cadastrado (E1_VENCTO) e até o vencimento real (E1_VENCREA), ponderados pelos mesmos recebimentos. Ambas as datas podem mudar. A diferença entre elas não comprova prorrogação nem atraso em relação ao acordo inicial.</p>
 <p>O total do período pondera todos os recebimentos pelos respectivos valores. Meses com maior volume têm mais influência. Use a legenda para ocultar ou exibir uma série sem alterar o cálculo. Os filtros de cliente e regional delimitam a análise. Uma lacuna indica ausência de dados para aquele prazo.</p>
-<h3>O que mudou desde o Nexus original</h3>
-<p>O original contava os dias desde a emissão da nota fiscal e podia incluir descontos e compensações na média. Também convertia prazos negativos em zero. Agora o prazo começa na emissão do título e só recebe peso quando há entrada de dinheiro. Assim, um abatimento que encerra a dívida sem gerar caixa não altera o prazo da companhia.</p>
+</div></details>
+<details id="pmrComparison">
+<summary>Comparativo</summary>
+<div>
+<h2>O que mudou no PMR?</h2>
+<p>O Nexus original media o tempo desde a emissão da nota e dava peso a movimentos que podiam quitar o título sem entrada de dinheiro. Hoje, o prazo começa na emissão do título e cada recebimento bancário de venda pesa pelo valor que entrou.</p>
+<p>Recalculamos as duas regras com os vínculos da base atual e os mesmos filtros. A coluna original é uma reconstituição e pode diferir do painel antigo. Só o PMR atual alimenta o indicador e a exportação.</p>
+<div id="comparisonResult" aria-live="polite"></div>
+<h3>O que entra em cada cálculo</h3>
+<div class="scroll" tabindex="0" role="region" aria-label="Regras de cada versão">
+<table><thead><tr><th>Critério</th><th>Nexus original</th><th>Nexus atual</th></tr></thead><tbody>
+<tr><th>Origem</th><td>Movimento positivo ligado a título do tipo NF e nota de saída.</td><td>Baixa VL ou BL positiva, banco informado, direção R, título e nota de saída normal.</td></tr>
+<tr><th>Produtos</th><td>Sem restrição a PA e ME ou exclusão específica da Linea.</td><td>Apenas notas inteiramente de PA ou ME. Transferências da Linea ficam fora.</td></tr>
+<tr><th>Descontos</th><td>Subtraía o desconto informado de cada lançamento. A linha de desconto também podia entrar.</td><td>Usa o valor da baixa sem nova dedução. O desconto separado fica no dossiê.</td></tr>
+<tr><th>Compensações, juros e multas</th><td>Podiam ter peso próprio mesmo sem banco.</td><td>Sem peso separado. Valores incorporados à baixa já participam dela.</td></tr>
+<tr><th>Início do prazo</th><td>Emissão da nota. Prazo negativo virava zero.</td><td>Emissão do título. Recebimento anterior à emissão fica em revisão.</td></tr>
+<tr><th>Estornos</th><td>Preservava VL mesmo com estorno na mesma sequência.</td><td>Anula a baixa identificada. Se houver dúvida, o título fica em revisão.</td></tr>
+</tbody></table></div>
 </div></details>
 <details id="pmpConcept" hidden>
 <summary>Conceito</summary><div>

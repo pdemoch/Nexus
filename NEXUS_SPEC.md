@@ -191,8 +191,16 @@ Considerar as entradas bancárias elegíveis de vendas de produtos. Na SF2 exigi
 
 Visão geral mostra os resultados oficiais dos seis meses fechados em Brasília e a data da publicação. GET /api/engineering/outcomes consulta a Gold. Ao selecionar um fluxo, destacar os destinos que dependem da fonte. Relações permite escolher o caminho do PMR ou do PMP, explorar cada fonte e abrir o painel financeiro.
 
-O PMR explica a conferência a partir do banco em Conceito. Manter as regras de cálculo e o dossiê por cliente. O painel omite os blocos de distribuição por prazo e por pontualidade. A contribuição de cada regional em dias é o seu PMR multiplicado pela participação no total da seleção. Validar os somatórios sem arredondamentos em check_finance.py. A apresentação arredonda os dias.
+O PMR explica a conferência a partir do banco em Conceito. O gráfico mensal precede as regionais e o ranking. Foram removidas as distribuições por prazo e pontualidade e a contribuição regional. Preservar os prazos ponderados sem arredondamento até a apresentação.
 
-Os campos E1_VENCTO e E1_VENCREA podem ser alterados. Mostrar vencimento cadastrado e vencimento real como referências atuais. Não inferir prazo contratado original ou prorrogação. A pontualidade usa apenas a comparação com o vencimento real disponível na consulta. Para reconstruir o acordo original, é necessário um histórico de alterações ou outra fonte que registre o vencimento inicial.
+### Comparativo do PMR
+
+Logo abaixo de Conceito, apresentar a regra original reconstituída e a atual sobre a mesma publicação, com período, região e busca aplicados. Mostrar PMR, valor ponderador, composição por tipo e diferença atual menos original. Em dias, subtrair os números exibidos. Sem valor elegível, o prazo fica indisponível. Comparativo é apenas leitura. O indicador, o Excel, a visão geral e o dossiê continuam usando exclusivamente a regra vigente.
+
+Referência local do Nexus original em ef7dde43, módulos gobi_client, pmr_engine, estornos e materialized. Vincular movimentos a títulos NF e à nota. Usar E5_VALOR menos E5_VLDESCO, somente se positivo. Contar dias desde F2_EMISSAO, limitados a zero quando negativos. Quando há ES ou E2 na chave e sequência, retirar os movimentos exceto VL. A referência não exige banco, direção R, classificação PA ou ME nem a exclusão da Linea. Não interpretar o valor de referência como caixa.
+
+A Gold guarda peso_original e dias_original por movimento. Usar a data fiscal única disponível nas chaves normalizadas da Silver atual. A reconstituição não reproduz necessariamente o banco histórico, os cadastros ou as duplicidades da versão anterior. Publicar a Gold antes de atualizar a API. Conferir as somas por tipo nas duas versões e a igualdade entre o PMR atual da tabela e do painel com check_finance.py.
+
+Os campos E1_VENCTO e E1_VENCREA podem ser alterados. Mostrar vencimento cadastrado e vencimento real como referências atuais. Não inferir prazo contratado original ou prorrogação. Para reconstruir o acordo original, é necessário um histórico de alterações ou outra fonte que registre o vencimento inicial.
 
 Não há meta aprovada para 2027. Até aprovação, não atribuir faixas de desempenho ou cores de atingimento ao PMR.

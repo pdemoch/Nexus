@@ -66,6 +66,7 @@ def route(db, name, title, invoice, e, f, party, counterparty):
       case when copies=1 then opened end opened,
       case when copies=1 then due_date end due_date,
       case when copies=1 then actual_due end actual_due,
+      case when copies>0 and dates=1 then issued end invoice_date,
       case when copies=1 and dates=1 and amounts<=1 then issued end issued,
       case when copies=1 then items end items,
       case when copies=1 then eligible end eligible,

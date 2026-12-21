@@ -39,6 +39,26 @@ def link_reversals(db):
     """)
 
 
+def original_receipts(db):
+    """Reconstitui a lógica anterior sobre a mesma Silver, antes dos filtros do painel."""
+    db.execute("""
+        create temp table original_receipts as
+        with candidates as (
+            select rid, tipo, valor-coalesce(desconto_informado,0) liquido,
+                   greatest(dia-data_nf_comparativo,0) dias_original,
+                   bool_or(tipo in ('ES','E2')) over (
+                       partition by filial,serie,documento,coalesce(parcela,''),especie,
+                                    fornecedor_se5,loja,sequencia
+                   ) estorno
+            from base
+            where especie='NF' and data_nf_comparativo is not null and dia is not null
+              and valor>coalesce(desconto_informado,0)
+        )
+        select rid,liquido peso_original,dias_original from candidates
+        where tipo='VL' or estorno is not true
+    """)
+
+
 def build():
     state = json.loads(Path("/silver/reports.json").read_text())
     if any(str(r) not in state or state[str(r)]["errors"] for r in SOURCES):
@@ -71,7 +91,7 @@ def build():
         select a.rid,a.e5_data dia,a.e5_banco banco,a.e5_recpag recpag,a.e5_valor valor,a.e5_vldesco desconto_informado,a.e5_tipodoc tipo,a.e5_motbx motivo,
         a.e5_numero documento,a.e5_filial filial,a.e5_prefixo serie,a.e5_tipo especie,
         a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,a.classe,
-        a.e5_cliente codigo_se5,c.a1_nome nome_se5,r.copies vinculos_se1,
+        r.invoice_date data_nf_comparativo,a.e5_cliente codigo_se5,c.a1_nome nome_se5,r.copies vinculos_se1,
         a.e5_clifor fornecedor_se5,f.a2_nome fornecedor_nome_se5,p.copies vinculos_se2,
         case when a.classe='Somente receber' then 'PMR' when a.classe='Somente pagar' then 'PMP' end rota,
         case when rota='PMR' then a.e5_cliente else a.e5_clifor end codigo,
@@ -104,13 +124,14 @@ def build():
           string_agg(distinct d1_tp,'|' order by d1_tp) from s589 group by all
         """)
         link_reversals(db)
+        original_receipts(db)
         db.execute(f"""
         copy (
           with risco as (
             select distinct chave from base b left join reversal_pairs p on b.rid=p.reversal_id
             where b.tipo in ('ES','E2','V2') and chave is not null and p.reversal_id is null
           )
-          select b.*,t.produtos,t.normal nota_normal,t.comercial itens_comerciais,orig.reversal_id estornado_por,rev.original_id estorna,
+          select b.* exclude(data_nf_comparativo),old.peso_original,old.dias_original,t.produtos,t.normal nota_normal,t.comercial itens_comerciais,orig.reversal_id estornado_por,rev.original_id estorna,
             rev.original_type tipo_estornado,risco.chave is not null revisar,dia-(case when b.rota='PMR' then titulo else emissao end) dias,
             case when orig.reversal_id is not null then 'Lançamento estornado'
                  when rev.original_id is not null then 'Estorno de '||rev.original_type
@@ -121,6 +142,7 @@ def build():
                  when b.rota='PMR' and t.comercial is not true then 'Nota com itens fora de PA e ME ou sem cadastro'
                  else 'Incluído' end situacao
           from base b left join risco on b.chave=risco.chave
+          left join original_receipts old on b.rid=old.rid
           left join reversal_pairs orig on b.rid=orig.original_id
           left join reversal_pairs rev on b.rid=rev.reversal_id
           left join tipos_nf t on b.rota=t.destino and b.filial=t.f2_filial and b.serie=t.f2_serie

@@ -85,7 +85,7 @@ def check_pmr():
         not row["movimentos"] or not row["total"] for row in result["items"]
     ):
         raise ValueError("PMR de caixa com linhas sem recebimento")
-    if "comparison" in result or {"mode", "types"} & Query.model_fields.keys():
+    if "comparison" not in result or {"comparison", "mode", "types"} & Query.model_fields.keys():
         raise ValueError("O PMR não deve oferecer cenários alternativos")
     for group in ("months", "regions"):
         if sum(r["total"] for r in result[group]) != result["summary"]["total"]:
@@ -249,11 +249,16 @@ def check_bank_totals():
                 query.filters = {"regional": result["region_options"][:1]}
                 result = report(query)
             if report is pmr and result["summary"]["movimentos"]:
-                for label in ("prazo", "pontualidade"):
-                    if sum(r["total"] for r in result["distribution"] if r[label] is not None) != result["summary"]["total"]:
-                        raise ValueError("Distribuição divergente")
-                if not math.isclose(sum(r["contribution"] for r in result["regions"]), result["summary"]["realizado"]):
-                    raise ValueError("Participação regional divergente")
+                comparison = {r["category"]: r for r in result["comparison"]}
+                total = comparison.pop("total")
+                for field in ("previous", "current_value"):
+                    if sum(r[field] for r in comparison.values()) != total[field]:
+                        raise ValueError("Composição do comparativo divergente")
+                if (total["current_value"] != result["summary"]["total"]
+                    or not math.isclose(total["current_days"], result["summary"]["realizado"])):
+                    raise ValueError("Comparativo diverge do PMR oficial")
+                if sum(r["total"] for r in result["regions"]) != total["current_value"]:
+                    raise ValueError("Total regional divergente")
             groups = result["banks"]["banks"]
             if result["banks"]["scoped"] != filtered or any(
                 not r["code"] or sum(item["excluded"] for item in r["reasons"]) != r["excluded"] or r["included"] + r["excluded"] != r["gross"] for r in groups

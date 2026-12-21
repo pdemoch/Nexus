@@ -42,7 +42,7 @@
 .flowHeads h2{margin:0;color:#ffbf94;font:600 18px var(--title)}
 .flowHeads>div:nth-child(2) h2{color:var(--signal)}
 .flowHeads>div:last-child h2{color:#e1cbff}
-.flowHeads p,.publicationLine,.origin,.impact p{font-size:14px;color:var(--quiet)}
+.flowHeads p,.publicationLine,.origin{font-size:14px;color:var(--quiet)}
 .flowHeads p{margin:2px 0}
 .flowHeads strong,.destination strong{display:block;font:650 clamp(25px,3.15vw,64px)/1.2 var(--title);letter-spacing:-.05em}
 #goldPeriod{font-size:clamp(16px,1.6vw,30px);letter-spacing:-.03em;margin:6px 0}
@@ -77,7 +77,6 @@
 #scene .node.onPath{outline:2px solid #ac9cff;outline-offset:5px}
 
 
-.impact summary{padding:12px 0}
 @media(max-width:1150px){.flowHeads{grid-template-columns:37% 32% 31%}.flowScene{grid-template-columns:37% 32% 31%}.river .flowScene svg{height:320px}}
 @media(max-width:770px){.flowHeads{grid-template-columns:1fr 1fr;gap:12px}.flowHeads div:last-child{grid-column:1/-1}.flowScene{display:block}.river .flowScene svg{height:180px}#outputs{grid-template-rows:auto;grid-template-columns:1fr 1fr}.destination{padding:10px 4px}.destination:before{display:none}.destination b,.destination span{font-size:13px}.flowHeads strong{font-size:6vw}#goldTime{margin:0}.paths button{white-space:normal}}
 

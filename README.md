@@ -42,6 +42,8 @@ Escolha os meses e, se desejar, pesquise um cliente ou documento. O PMR usa excl
 
 No PMR, abra um cliente, selecione um tipo de baixa e expanda o documento. A coluna Efeito no PMR indica a participação de cada grupo. Conferir vínculo abre o movimento sem associar um título incerto. Ao atualizar uma instalação anterior, recrie a Gold antes da API para disponibilizar as colunas de auditoria.
 
+No PMR, abra Comparativo logo abaixo de Conceito. A tabela recalcula o Nexus original sobre a base de hoje e mostra o efeito da mudança no prazo e nos valores. A coluna atual coincide com o painel. Para atualizar instalações anteriores, publique a Gold com peso_original e dias_original antes da API e execute python check_finance.py no serviço api.
+
 No painel de PMR, abra Todas as regionais, marque uma ou mais e clique em Gerar PMR. Para entender uma decisão, passe o mouse em Entra ou Fora no dossiê, ou navegue com Tab. Escape fecha a explicação.
 
 No [PMP](http://localhost:5174/#financeiro/pmp), selecione os meses de pagamento e os tipos de produto da nota. Abra o fornecedor, a baixa e o documento para conferir o título e os itens. Os painéis mostram dias inteiros e preservam a precisão dos cálculos. Após atualizar, publique a Gold com os novos campos de fornecedores antes de iniciar a nova API. Rode `docker compose exec -T api python check_finance.py`.

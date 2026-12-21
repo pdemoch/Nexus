@@ -65,11 +65,11 @@
 #pmrResults .decision{font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:4px;cursor:help}
 #pmrTip p{margin:8px 0 0;line-height:1.5}
 @media(max-width:650px){#pmrRegional>div{left:0;right:auto}}
-:is(#pmrConcept,#pmpConcept){margin:0 0 20px;color:var(--soft);line-height:1.55}
-:is(#pmrConcept,#pmpConcept) summary{width:fit-content;padding:6px 0;font-weight:600;cursor:pointer;color:var(--mint)}
-:is(#pmrConcept,#pmpConcept)>div{max-width:90ch;padding:6px 24px;border-left:2px solid #327a80}
-:is(#pmrConcept,#pmpConcept) :is(h2,h3){color:var(--ink);font-size:18px}
-:is(#pmrConcept,#pmpConcept) .formula{color:var(--mint);font-weight:600}
+:is(#pmrConcept,#pmrComparison,#pmpConcept){margin:0 0 20px;color:var(--soft);line-height:1.55}
+:is(#pmrConcept,#pmrComparison,#pmpConcept) summary{width:fit-content;padding:6px 0;font-weight:600;cursor:pointer;color:var(--mint)}
+:is(#pmrConcept,#pmrComparison,#pmpConcept)>div{max-width:90ch;padding:6px 24px;border-left:2px solid #327a80}
+:is(#pmrConcept,#pmrComparison,#pmpConcept) :is(h2,h3){color:var(--ink);font-size:18px}
+:is(#pmrConcept,#pmrComparison,#pmpConcept) .formula{color:var(--mint);font-weight:600}
 .comboKey{display:flex;gap:12px 24px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
 .monthly .comboKey button{display:inline-flex;min-height:36px;color:var(--soft);padding:4px;font-size:14px;gap:8px;align-items:center}
 .comboKey button::before{content:"";width:24px;border-top:3px solid currentColor}
@@ -103,3 +103,13 @@
 .trend button:is(:focus-visible,:hover) i.realizado{background:var(--mint);box-shadow:0 0 0 5px #74f7d735}
 .trend button:is(:focus-visible,:hover) u{filter:brightness(1.28)}
 @media(prefers-reduced-motion:no-preference){.trend u{animation:volumeUp .32s ease-out;transform-origin:bottom}@keyframes volumeUp{from{transform:translateX(-50%) scaleY(.25)}}}
+
+#pmrComparison>div{max-width:1120px}
+#pmrComparison .scroll{max-height:none}
+#pmrComparison table{width:100%;min-width:680px}
+#pmrComparison :is(th,td){white-space:normal;text-align:left;vertical-align:top;line-height:1.45}
+#pmrComparison tbody th{width:22%;position:static}
+#pmrComparison tbody td{width:39%}
+#comparisonResult tbody td{width:auto;text-align:right;white-space:nowrap}
+#comparisonResult thead th:not(:first-child){text-align:right}
+#comparisonResult tr:nth-child(-n+2) td{color:var(--mint);font-weight:600}

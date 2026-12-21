@@ -206,6 +206,11 @@ def prepare_base(db, p: Query, key=None, audit=False, pay=False):
     if key is not None:
         where += " and chave=?"
         args.append(key)
+    if not pay and not audit and not p.excel:
+        # Usar o livro completo, inclusive transferências removidas da visão oficial.
+        db.execute(f"""create temp table referencia_pmr as
+            select tipo,peso_original as peso,dias_original as dias
+            from ledger where peso_original is not null and {where}""", args)
     source = "gold"
     if audit:
         # Atribuição pelo cadastro oficial do código e loja da SE5.
@@ -370,6 +375,28 @@ def bank_breakdown(db, p, start, end, pay):
     }
 
 
+def compare_receipts(db):
+    return rows(db, """
+        with receipts as (
+            select tipo,peso,dias,true as original from referencia_pmr
+            union all
+            select tipo,peso,dias,false from base
+        ), classified as (
+            select *,case when tipo in ('VL','BL') then 'cash'
+                          when tipo='CP' then 'compensation'
+                          when tipo='DC' then 'discount'
+                          when tipo in ('JR','MT') then 'fees'
+                          else 'other' end as category from receipts
+        )
+        select coalesce(category,'total') as category,
+               coalesce(sum(peso) filter(original),0) as previous,
+               coalesce(sum(peso) filter(not original),0) as current_value,
+               sum(peso*dias) filter(original)/nullif(sum(peso) filter(original),0) as previous_days,
+               sum(peso*dias) filter(not original)/nullif(sum(peso) filter(not original),0) as current_days
+        from classified group by grouping sets ((category),())
+    """, [])
+
+
 def _pmr(p: Query, pay):
     with connection(pay) as db:
         start, end = prepare_base(db, p, pay=pay)
@@ -396,24 +423,7 @@ def _pmr(p: Query, pay):
                 [],
             )
         if not pay:
-            groups["distribution"] = rows(
-                db,
-                """
-                with ranges as (
-                    select peso, case when dias=0 then 0 when dias<=15 then 1
-                        when dias<=30 then 2 when dias<=45 then 3 when dias<=60 then 4
-                        when dias<=90 then 5 else 6 end prazo,
-                        case when vencimento is null then 3 when dia<vencimento then 0
-                        when dia=vencimento then 1 else 2 end pontualidade
-                    from base
-                )
-                select prazo,pontualidade,count(*) movimentos,sum(peso) total
-                from ranges group by grouping sets ((prazo),(pontualidade))
-                """, [],
-            )
-            for region in groups["regions"]:
-                region["share"] = float(region["total"] / summary["total"])
-                region["contribution"] = region["realizado"] * region["share"]
+            groups["comparison"] = compare_receipts(db)
         reasons = rows(
             db, "select situacao,count(*) n from base group by 1 order by 2 desc", []
         )
