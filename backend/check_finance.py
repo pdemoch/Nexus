@@ -14,6 +14,10 @@ def check():
         invalid = db.sql(f"""
             select count(*) from g where situacao='Incluído' and (
                 codigo='{INTERNAL_CODE}' or motivo='CMP' or tipo not in ('VL','BL') or emissao is null or dias is null or dias<0
+                or (rota='PMP' and (nf is null or exists (
+                    select 1 from unnest(string_split(coalesce(g.produtos,''),'|')) t(tp)
+                    where t.tp not in {OPERATIONAL_TYPES}
+                )))
                 or (rota='PMR' and dias is distinct from dia-titulo)
                 or chave in (select chave from g where tipo in ('E2','ES','V2') and chave is not null))
         """).fetchone()[0]
