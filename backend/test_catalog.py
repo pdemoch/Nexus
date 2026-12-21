@@ -5,6 +5,12 @@ from catalog import BEGIN, key, params, plan, start
 
 
 class Contracts(unittest.TestCase):
+    def test_monthly_reextract(self):
+        for period in ("2026-11", "2026-11-01", "2026-11-30"):
+            query = params(630, period)
+            self.assertEqual(query["start_date"], "2026-11-01")
+            self.assertEqual(query["end_date"], "2026-11-01")
+
     def test_parallel(self):
         for length in range(1, 100):
             last = date.fromordinal(BEGIN.toordinal() + length - 1)

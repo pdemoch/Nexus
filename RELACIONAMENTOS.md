@@ -27,10 +27,10 @@ As setas contínuas indicam cobertura completa sem multiplicação na amostra in
 
 ## Regras ainda abertas
 
-- **630.** Em 1.158.460 registros, 440.937 ocorrências repetem todos os campos de outra linha na mesma competência, com igualdade numérica e textos originais. Em 43 competências há repetição. Das ocorrências excedentes, 172.115 apresentam meta em caixas ou reais diferente de zero. A chave comercial proposta também colide. O CNPJ ainda está ausente na origem. Preservar todas as ocorrências. A soma de zmt_metars sem deduplicação confere com os totais informados para novembro e dezembro de 2026 em ambas as camadas. A abertura por cliente permanece pendente até receber e validar o novo campo.
+- **630 e 611.** Cruzar ZMT_CNPJ com A1_CGC como texto, preservando zeros iniciais. Medir separadamente CNPJs que apontam para uma única combinação de cliente e loja e os que apontam para várias. Preservar todas as linhas da meta, mesmo sem correspondência. Nunca multiplicar valores por quantidade de lojas.
 - **Planejado e realizado.** Após validar o 630, agregar cada fonte separadamente na dimensão comum confirmada. Evitar associar uma meta mensal diretamente a cada item do pedido. Confirmar se o realizado usa data do pedido ou emissão da nota. O 150 não traz data de faturamento explícita.
 - **589 e 595.** Valores brutos de cabeçalhos podem se repetir por item. Validar a identidade documental e tratar devoluções antes de usar totais. O 595 ainda apresenta 336 excedentes na combinação testada.
-- **590 e 596.** Ao preservar vazios como um valor da chave composta, não houve repetição. Parcela vazia indica parcela única. Exigir igualdade dos demais campos. O 592 precisa de tipo de contraparte para escolher entre clientes e fornecedores.
+- **590 e 596.** Ao preservar vazios como um valor da chave composta, não houve repetição. Parcela vazia indica parcela única. Exigir igualdade dos demais campos. Na SE5, validar R contra SE1 e P contra SE2. A direção não comprova o vínculo por si só. Exigir banco preenchido para o caixa.
 - **591, 624 e 625.** A combinação de data da captura, filial, produto pai e componente cobriu todo o 591 sem colisão. No 624, retirar número de lote vazio e usar o controle de lote deixa duas linhas incompletas. No 625 há quatro locais em branco. Nos saldos e custos diários usar posição por data, sem soma histórica.
 - **617, 619 e 629.** As chaves propostas têm colisões. Solicitar identificador técnico de movimento ou item. Conciliar pedidos do site com o 150 antes de combinar os canais.
 

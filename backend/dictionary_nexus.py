@@ -112,6 +112,9 @@ razao Razão social"""
 LABEL = dict(line.split(" ", 1) for line in GLOSSARY.splitlines())
 LABEL.update(
     {
+        "e5_banco": "Código do banco",
+        "e5_recpag": "Direção financeira (R recebe, P paga)",
+        "zmt_cnpj": "CNPJ da meta",
         "n fantasia": "Nome fantasia",
         "cod grp emp": "Código do grupo empresarial",
         "grp empresa": "Grupo empresarial",
@@ -210,6 +213,7 @@ def describe(k):
         "gerente_nome",
         "supervisor_nome",
         "zmt_descve",
+        "zmt_cnpj",
         "rowid_oracle",
     }:
         label += " · acesso restrito sugerido"

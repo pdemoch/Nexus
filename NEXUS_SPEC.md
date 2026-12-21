@@ -96,7 +96,7 @@ Entre os 18 vínculos não classificados como hipóteses, oito apresentaram linh
 No 630 de dezembro, 7.672 linhas são repetições exatas além da primeira ocorrência, incluindo 3.862 com meta não zerada em caixas ou reais. Em novembro, 6.229 e 3.972 respectivamente. As quantidades se repetem na Bronze e na Silver. Preservar todas até validação comercial da granularidade.
 
 ## Decisões comerciais e financeiras de 20/12/2026
-Preservar integralmente o 630. Comparadas com aritmética decimal na Bronze e na Silver, as somas de zmt_metars de novembro e dezembro de 2026 conferem até o centavo com as referências comerciais fornecidas. A validação é mensal e não estabelece unicidade por cliente. Quando o CNPJ chegar, conferir o nome do campo na API, incluí-lo como texto na projeção explícita da Silver e revalidar contagens e somas. Manter ausências históricas sem imputação. Não inferir loja ou cliente automaticamente.
+Preservar integralmente o 630. Comparadas com aritmética decimal na Bronze e na Silver, as somas de zmt_metars de novembro e dezembro de 2026 conferem até o centavo com as referências comerciais fornecidas. A validação é mensal e não estabelece unicidade por cliente. Conferir ZMT_CNPJ na Silver por competência e validar contagens e somas. Manter ausências históricas sem imputação. Não inferir loja ou cliente automaticamente.
 
 Títulos e notas fiscais são opcionais para o conjunto das movimentações bancárias. Preservar o 592 integralmente. Separar cobertura de chaves, elegibilidade dos indicadores e integridade. Ver RELACIONAMENTOS.md.
 
@@ -162,3 +162,7 @@ Filtrar e comparar as combinações distintas de tipos SD1 por nota, classifican
 Excluir do PMR e do PMP todas as lojas do código interno 000001 da Linea, tanto no cadastro de clientes quanto no de fornecedores. Preservar o lançamento na Gold com o motivo de transferência interna para auditoria. Não usar coincidência textual de nome ou raiz de CNPJ. O tipo D1_TP SI é serviço de industrialização e integra o escopo operacional do PMP. Continuam valendo as regras de caixa, vínculo e notas mistas sem rateio.
 
 Ao interpretar novos campos e siglas, consultar a documentação oficial do Protheus e conferir os valores configurados na empresa. Registrar a fonte e distinguir as definições locais das definições universais.
+
+Na SE5 (592), exigir E5_BANCO preenchido após remover espaços e E5_RECPAG compatível com o título para toda baixa elegível. Recebimento R exige SE1 e pagamento P exige SE2. O banco sozinho não qualifica o movimento. Preservar as demais regras de caixa, estorno, vínculo fiscal, Linea e escopo operacional, inclusive em FT. Sem banco ou com direção divergente, manter o movimento na auditoria sem peso. Durante a migração, preservar a Gold publicada até que todo dia com movimentos tenha o novo leiaute.
+
+Na meta 630, manter ZMT_CNPJ como texto e preservar todas as linhas. O CNPJ é dimensão de análise e não constitui chave única. Não inferir loja, remover duplicatas nem substituir CNPJ ausente.

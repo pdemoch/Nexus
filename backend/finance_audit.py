@@ -117,6 +117,11 @@ def policy_views(db):
           when e5_tipodoc='CP' or e5_motbx='CMP' then 'Compensação no detalhe'
           when e5_tipodoc in ('BA','V2','JR','MT','DC') then 'Sem caixa no extrato'
           when coalesce(e5_tipodoc,'') not in ('VL','BL') then 'Revisar tipo'
+          when e5_banco is null and e5_recpag is null then 'Revisar cobertura bancária'
+          when nullif(trim(e5_banco),'') is null then 'Sem banco informado'
+          when (classe='Somente receber' and e5_recpag is distinct from 'R')
+            or (classe='Somente pagar' and e5_recpag is distinct from 'P')
+            then 'Revisar direção financeira'
           when e5_valor is null or e5_valor<=0 or e5_data is null then 'Revisar data ou valor'
           when classe='Somente receber' then
             case when r.issued is null then 'Excluído do PMR sem emissão de NF'
@@ -138,7 +143,7 @@ def tables(db):
     yield (
         "Critérios",
         """
-        select tratamento, classe, e5_tipodoc, e5_motbx, count(*) movimentos,
+        select tratamento, classe, e5_recpag, nullif(trim(e5_banco),'') is not null tem_banco, e5_tipodoc, e5_motbx, count(*) movimentos,
                sum(e5_valor) valor_registrado
         from financial_review group by all order by movimentos desc""",
     )
@@ -295,6 +300,7 @@ def export(db, path):
             [
                 "O valor registrado é a soma bruta do 592. Não representa entrada ou saída líquida.",
                 "Rotas distingue parcelas explícitas e parcelas únicas, vazias nos dois lados.",
+                "VL e BL exigem banco e direção compatível com a origem do título (R para PMR e P para PMP).",
                 "O PMP operacional classifica itens PA, ME, MP, EM, PP e SI antes de avaliar a baixa. Várias linhas de nota podem representar itens.",
                 "Vínculos separa os movimentos em grupos exclusivos. Nenhum movimento foi removido.",
                 "Ambiguidades lista casos para análise interna. Não distribuir a planilha fora da equipe autorizada.",

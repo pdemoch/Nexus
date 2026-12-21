@@ -78,6 +78,9 @@ def plan(first, last):
 
 
 def params(report, period):
+    if REPORTS[report][1] == "month":
+        # Bronze stores YYYY-MM, while the source requires a full date.
+        period = date.fromisoformat(period[:7] + "-01").isoformat()
     p = {"streaming": "true", "format": "json"}
     if REPORTS[report][1] in ("day", "month", "closing"):
         p.update(start_date=period, end_date=period)

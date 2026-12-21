@@ -244,6 +244,8 @@ Movimento bancário. Identificar o tipo da contraparte antes de associar. Parti�
 | `e5_motbx` | Motivo de baixa | TEXT | 56.094 |
 | `e5_vldesco` | Desconto | DECIMAL | 0 |
 | `e5_seq` | Sequência | TEXT | 69.138 |
+| `e5_banco` | Código do banco | TEXT | — |
+| `e5_recpag` | Direção financeira | TEXT | — |
 | `e5_tipodoc` | Tipo de documento | TEXT | 1.939 |
 
 ## 595 · Notas de saída
@@ -446,6 +448,7 @@ Meta de venda mensal. Granularidade comercial pendente de validação. Partiçã
 | `zmt_codprd` | Produto | TEXT | 0 |
 | `zmt_dscprd` | Descrição do produto | TEXT | 0 |
 | `zmt_metacx` | Meta em caixas | DECIMAL | 0 |
+| `zmt_cnpj` | CNPJ da meta | TEXT | — |
 | `zmt_metars` | Meta em reais | DECIMAL | 0 |
 | `data` | Data | DATE | 0 |
 
@@ -456,3 +459,7 @@ Definição da empresa confirmada em 21/12/2026 para D1_TP do 589. Integra os ti
 Na SE5, JR identifica juros e MT identifica multa. A conferência do PMP associa cada encargo a uma única baixa positiva do título na mesma data e sequência. Confere o valor original mais juros e multas, menos descontos e compensações, com a soma das baixas. A conferência usa o histórico inteiro. Somente as baixas elegíveis no período ponderam o prazo. Sem associação segura, o pagamento do encargo fica inconclusivo.
 
 No cadastro de produtos, ME significa mercadoria para revenda e EM significa embalagem. Conferir códigos locais nas tabelas 02 e 05 da SX5 para produtos e espécies de título, respectivamente, e no cadastro de motivos para as baixas.
+
+592 · E5_BANCO é o código bancário textual. E5_RECPAG indica recebimento (R) ou pagamento (P). Campos ausentes no histórico anterior à ampliação do leiaute exigem reextração.
+
+630 · ZMT_CNPJ identifica o CNPJ informado na meta mensal. Texto com zeros à esquerda, de acesso restrito. Manter metas sem CNPJ e validar totais por mês antes de vincular cadastros.

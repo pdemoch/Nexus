@@ -66,7 +66,9 @@
     "e5_motbx",
     "e5_vldesco",
     "e5_seq",
-    "e5_tipodoc"
+    "e5_tipodoc",
+    "e5_banco",
+    "e5_recpag"
   ],
   "595": [
     "f2_filial",
@@ -204,6 +206,7 @@
     "zmt_dscprd",
     "zmt_metacx",
     "zmt_metars",
+    "zmt_cnpj",
     "data"
   ]
 }

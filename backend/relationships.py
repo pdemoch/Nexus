@@ -98,7 +98,30 @@ def measure(db, source, target, left, right, route):
     }
 
 
+def goal_clients(db):
+    # Count distinct stores before joining. Never multiply a monthly target.
+    total, unique, ambiguous = db.execute("""
+        with clients as (
+            select regexp_replace(trim(a1_cgc),'[./ -]','','g') id,
+                   count(distinct (a1_cod,a1_loja)) stores
+            from clientes
+            where nullif(trim(a1_cod),'') is not null and nullif(trim(a1_loja),'') is not null
+            group by 1
+        )
+        select count(*),countif(stores=1),countif(stores>1)
+        from read_parquet('/silver/630/*.parquet') s
+        left join clients on regexp_replace(trim(s.zmt_cnpj),'[./ -]','','g')=id
+            and regexp_full_match(id,'[0-9]{14}') and id<>'00000000000000'
+    """).fetchone()
+    return {
+        "from": 630, "to": 611, "left": "zmt_cnpj", "right": "a1_cgc",
+        "matched": unique, "total": total, "multiple": ambiguous, "candidate": True,
+    }
+
+
 def enrich(db, state):
+    if state.get("630") and not state["630"]["errors"]:
+        state["630"]["links"].append(goal_clients(db))
     for spec in PATHS:
         if all(state.get(str(i)) and not state[str(i)]["errors"] for i in spec[:2]):
             state[str(spec[0])]["links"].append(measure(db, *spec))

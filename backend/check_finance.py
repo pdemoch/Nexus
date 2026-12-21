@@ -14,6 +14,7 @@ def check():
         invalid = db.sql(f"""
             select count(*) from g where situacao='Incluído' and (
                 codigo='{INTERNAL_CODE}' or motivo='CMP' or tipo not in ('VL','BL') or emissao is null or dias is null or dias<0
+                or nullif(trim(banco),'') is null or recpag is distinct from if(rota='PMR','R','P')
                 or (rota='PMP' and (nf is null or exists (
                     select 1 from unnest(string_split(coalesce(g.produtos,''),'|')) t(tp)
                     where t.tp not in {OPERATIONAL_TYPES}
@@ -186,7 +187,7 @@ def check_charges():
     with connection(True) as db:
         history = rows(
             db,
-            """select chave,dia,sequencia,tipo,motivo,valor,valor_titulo,revisar,situacao
+            """select chave,dia,sequencia,tipo,motivo,valor,valor_titulo,revisar,situacao,banco,recpag
             from gold where chave in (
               select chave from gold group by chave
               having bool_or(situacao='Incluído') and bool_or(tipo in ('JR','MT'))

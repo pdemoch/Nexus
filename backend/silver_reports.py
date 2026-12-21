@@ -41,7 +41,10 @@ def fingerprint(parts):
     if not parts or any(not p["sha256"] for p in parts):
         raise ValueError("incomplete")
     data = [(p["period"], p["sha256"], p["rows_count"]) for p in parts]
-    return hashlib.sha256(json.dumps([VERSION, data]).encode()).hexdigest()
+    report = parts[0]["report"]
+    # Invalidate only reports whose extraction layout has changed.
+    stamp = [VERSION, SCHEMA[report], data] if report in (592, 630) else [VERSION, data]
+    return hashlib.sha256(json.dumps(stamp).encode()).hexdigest()
 
 
 def projection(r):
@@ -136,7 +139,15 @@ def sync_reports(db):
                 token = fingerprint(parts)
                 if hashes.get(month) == token:
                     continue
-                build(db, r, month, parts, token)
+                try:
+                    build(db, r, month, parts, token)
+                except (ValueError, OSError, duckdb.IOException):
+                    # A worker may replace the Bronze file after the initial scan.
+                    latest = inventory(r, month)[r, month]
+                    fresh = fingerprint(latest)
+                    if fresh == token:
+                        raise
+                    build(db, r, month, latest, fresh)
                 changed += 1
             except (ValueError, OSError, duckdb.Error) as e:
                 errors[month] = type(e).__name__

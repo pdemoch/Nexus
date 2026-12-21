@@ -398,6 +398,7 @@ def reconcile_title(history):
     title = history[0]["valor_titulo"]
     payments = [
         r for r in history if r["tipo"] in ("VL", "BL") and r["motivo"] != "CMP"
+        and (r["banco"] or "").strip() and r["recpag"] == "P"
     ]
     fees = [r for r in history if r["tipo"] in ("JR", "MT")]
 
@@ -455,7 +456,7 @@ def _title(p: Title, pay):
         prepare_base(db, q, p.key, audit=True, pay=pay)
         history = rows(
             db,
-            """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,
+            """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,banco,recpag,
         case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
         else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
         emissao,titulo,vencimento,contratado,coalesce(applied_days,dias) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,

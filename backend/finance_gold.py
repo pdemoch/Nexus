@@ -29,6 +29,12 @@ def build():
                 f"create view s{r} as select * from read_parquet('/silver/{r}/*.parquet')"
             )
         db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
+        # Never replace a complete published series with a partial migration.
+        if db.sql("""
+            select 1 from s592 group by referencia
+            having count(e5_banco)=0 and count(e5_recpag)=0 limit 1
+        """).fetchone():
+            raise ValueError("Histórico SE5 aguardando reextração bancária")
         prepare(db)
         policy_views(db)
         db.execute("""
@@ -38,7 +44,7 @@ def build():
              when bool_or(h.bloqueado='ATIVO') then 'ATIVO' else 'SEM STATUS' end as status_cliente
             from cad.clientes cc left join cad.hierarquia_comercial h on cc.a1_cod=h.cod and cc.a1_loja=h.loja
             where nullif(a1_cgc,'') is not null group by 1)
-        select a.rid,a.e5_data dia,a.e5_valor valor,a.e5_vldesco desconto_informado,a.e5_tipodoc tipo,a.e5_motbx motivo,
+        select a.rid,a.e5_data dia,a.e5_banco banco,a.e5_recpag recpag,a.e5_valor valor,a.e5_vldesco desconto_informado,a.e5_tipodoc tipo,a.e5_motbx motivo,
         a.e5_numero documento,a.e5_filial filial,a.e5_prefixo serie,a.e5_tipo especie,
         a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,a.classe,
         a.e5_cliente codigo_se5,c.a1_nome nome_se5,r.copies vinculos_se1,
@@ -90,6 +96,7 @@ def build():
         check = db.execute(
             f"""select count(*),sum(valor),count(distinct rid),
           countif(situacao='Incluído' and (codigo='{INTERNAL_CODE}' or tipo not in ('VL','BL') or motivo='CMP'
+          or nullif(trim(banco),'') is null or recpag is distinct from if(rota='PMR','R','P')
           or dias is null or dias<0 or valor<=0 or rota is null))
           from read_parquet(?)""",
             [str(tmp)],
