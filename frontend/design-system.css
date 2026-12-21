@@ -37,49 +37,12 @@
 .bankBar i{background:var(--signal);display:block;height:100%}
 @media(max-width:950px){.bankLine summary{grid-template-columns:16px 1fr}.bankLine summary span{grid-column:2;text-align:left;margin:0}.cashBridge summary span{margin:0}}
 
-.flowHeads,.flowScene{display:grid;grid-template-columns:43% 31% 26%;align-items:center}
-.flowHeads{margin:32px 0 12px}
-.flowHeads h2{margin:0;color:#ffbb89}
-.flowHeads>div:nth-child(2) h2{color:var(--signal)}
-.flowHeads>div:last-child h2{color:#e1cbff}
-.flowHeads p,.publicationLine,.destination small,#goldPeriod{font-size:14px;color:var(--quiet)}
-.flowHeads p{margin:3px 0}
-.flowHeads strong,.destination strong{display:block;font:650 clamp(24px,3.1vw,64px)/1.2 var(--title);letter-spacing:-.05em}
-#goldPeriod{margin-left:74%;border-top:1px solid var(--line);padding-top:10px}
-.flowScene{background:radial-gradient(ellipse at 43% 50%,#19466752,transparent 53%);margin-bottom:20px}
-.flowScene svg{grid-column:1/3;overflow:visible;min-height:290px}
-.flowScene .fork{pointer-events:none}
-.flowScene .fork.dim{opacity:.12}
-.flowScene .fork.dim .dim{opacity:1}
-.pmr{color:var(--signal)}
-.pmp{color:#c2b4ff}
-.flowScene .branch,.flowScene .spark{stroke:currentColor;stroke-width:2.5}
-.flowScene .branch{opacity:.48}
-.flowScene .spark{stroke-dasharray:2 120;animation:drift 6s linear infinite}
-@keyframes drift{to{stroke-dashoffset:-366}}
-#outputs{display:grid;align-self:stretch;grid-template-rows:1fr 1fr}
-.destination{display:flex;flex-direction:column;align-items:start;justify-content:center;position:relative;padding-left:20px;background:radial-gradient(ellipse at left,#1441397a,transparent 72%);transition:background-color .2s}
-.destination.pmp{background:radial-gradient(ellipse at left,#49368052,transparent 72%)}
-.destination:before{content:'';position:absolute;left:-5px;top:calc(50% - 5px);width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 18px 3px currentColor}
-.destination.mutedOutput{background:none;color:var(--quiet)}
-.destination b,.destination strong{color:var(--ink)}
-.destination small{margin-top:3px}
-.destination:is(:hover,:focus-visible) strong{color:inherit}
-.destination:focus-visible,.publicationLine a:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
-.publicationLine{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:18px 0;border-top:1px solid var(--line)}
-#goldTime{margin-left:auto}
+.flowHeads{display:grid;grid-template-columns:repeat(3,1fr);margin:38px 0 4px}
+.flowHeads h2{margin:0;color:#ffbb89;font:600 clamp(18px,2vw,34px)/1.2 var(--title)}
+.flowHeads h2:nth-child(2){text-align:center;color:var(--signal)}
+.flowHeads h2:last-child{text-align:right;color:#d3baff}
+.flowScene{margin-bottom:24px;background:radial-gradient(ellipse at center,#19466748,transparent 68%)}
+.flowScene svg{height:clamp(260px,41vh,540px)}
+.publicationLine{display:flex;gap:18px;flex-wrap:wrap;padding:18px 0;border-top:1px solid var(--line);font-size:14px}
 .publicationLine a{color:var(--signal)}
-@media(max-width:950px){.flowHeads,.flowScene{grid-template-columns:40% 29% 31%}#goldPeriod{margin-left:69%}}
-@media(max-width:770px){
- .flowHeads{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
- .flowHeads strong{font-size:4vw}
- .flowHeads h2{font-size:16px}
- .flowHeads p{font-size:13px}
- .flowScene{display:block}
- .river .flowScene svg{min-height:0;height:180px}
- #outputs{grid-template-rows:auto;grid-template-columns:1fr 1fr}
- .destination{padding:10px 4px}
- .destination:before{display:none}
- .destination b,.destination span{font-size:13px}
- #goldTime,#goldPeriod{margin:0}
-}
+.publicationLine a:focus-visible{outline:2px solid var(--signal);outline-offset:3px}

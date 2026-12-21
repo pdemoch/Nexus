@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="pmr.css"><script src="studio.js" defer></script><script defer src="engineering/overview.js"></script><script defer src="finance/charts.js"></script><script defer src="finance/title.js"></script><script defer src="pmr.js"></script><link rel="stylesheet" href="design-system.css"><script defer src="finance/banks.js"></script><script defer src="engineering/outcomes.js"></script><script defer src="finance/analysis.js"></script></head>
+<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="pmr.css"><script src="studio.js" defer></script><script defer src="engineering/overview.js"></script><script defer src="finance/charts.js"></script><script defer src="finance/title.js"></script><script defer src="pmr.js"></script><link rel="stylesheet" href="design-system.css"><script defer src="finance/banks.js"></script><script defer src="finance/analysis.js"></script></head>
 <body>
 <main><header><div><h1>Visão geral</h1></div><div class="actions"><span id="stamp"></span><button id="reload">↻ Atualizar</button></div></header>
 <div id="notice" role="status">Consultando as camadas…</div>
@@ -8,7 +8,7 @@
 <div id="flow"></div>
 </section>
 <section id="explorar" hidden aria-label="Explorador">
-<div class="actions sources"><label>Relatório<select id="report"></select></label><label>Camada<select id="layer"><option value="bronze">Bronze</option><option value="silver">Silver</option></select></label></div><form class="range" id="dateRange" hidden>
+<div class="actions sources"><label>Camada<select id="layer"><option value="bronze">Bronze</option><option value="silver">Silver</option><option value="gold">Gold</option></select></label><label>Relatório<select id="report"></select></label></div><form class="range" id="dateRange" hidden>
 <label>De<input type="date" lang="pt-BR" id="startDate" required></label>
 <label>Até<input type="date" lang="pt-BR" id="endDate" required></label>
 <button>Aplicar</button><button type="reset">Último mês</button>

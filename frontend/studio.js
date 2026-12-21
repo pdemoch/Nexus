@@ -6,6 +6,7 @@ const when=s=>s?new Date(s).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'
 const esc=v=>String(v??'').replace(/[&<>"']/g,k=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]))
 function cell(value,field){
  if(value==null||value==='')return '<span class="warm">—</span>'
+ if(field.type==='DATE')return esc(brDate(value))
  if(field.type.startsWith('DECIMAL'))return esc(value.replace('.',','))
  return esc(value)
 }
@@ -84,7 +85,16 @@ $('#analysisToggle').onclick=()=>{
  tools.hidden=!tools.hidden
  $('#analysisToggle').setAttribute('aria-expanded',!tools.hidden)
 }
+const goldReports=[
+ {id:'movimentos',name:'Movimentos financeiros',grain:'Todos os movimentos da Gold por data, inclusive ajustes e exclusões. A coluna situacao informa o tratamento.'},
+ {id:'pmr',name:'PMR · Recebimentos',grain:'Uma linha por recebimento que entra no PMR. O intervalo considera a data da baixa.'},
+ {id:'pmp',name:'PMP · Pagamentos',grain:'Uma linha por pagamento que entra no PMP. O intervalo considera a data da baixa.'}
+]
+let lastSource=150
 async function explore(id,layer){
+ const gold=layer==='gold'
+ const options=gold?goldReports:data.reports
+ if(!gold)lastSource=id
  interval=defaultInterval=null
  $('#dateRange').hidden=true
  $('#rangeInfo').hidden=true
@@ -93,14 +103,15 @@ async function explore(id,layer){
  $('#records').replaceChildren()
  $('#comparison').replaceChildren()
  $('#count').textContent='Buscando períodos…'
- $('#report').innerHTML=data.reports.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')
+ $('#report').innerHTML=options.map(r=>'<option value="'+r.id+'">'+(gold?'':r.id+' · ')+esc(r.name)+'</option>').join('')
  $('#report').value=id
- $('#layer').value=data.silver[id]?layer:'bronze'
- $('#layer').options[1].disabled=!data.silver[id]
- $('#compare').disabled=!data.silver[id]
+ $('#layer').value=gold||data.silver[id]?layer:'bronze'
+ $('#layer').options[1].disabled=!data.silver[gold?lastSource:id]
+ $('#compare').hidden=gold
+ $('#compare').disabled=gold||!data.silver[id]
  compare=false
  $('#compare').setAttribute('aria-pressed','false')
- $('#grain').textContent=data.reports.find(r=>r.id===id).grain
+ $('#grain').textContent=options.find(r=>r.id===id).grain
 
  try{
    const available=await api('periods/'+id)
@@ -112,7 +123,7 @@ async function explore(id,layer){
      return
    }
    const day=s=>s.length===7?s+'-01':s
-   const limit=data.completedThrough||day(available[0].period)
+   const limit=gold?day(available[0].period):data.completedThrough||day(available[0].period)
    const last=available.find(p=>day(p.period)<=limit)||available[0]
    const end=last.period.length===7&&last.period===limit.slice(0,7)?limit:day(last.period)
    defaultInterval={period:end.slice(0,7)+'-01',end}
@@ -123,7 +134,8 @@ async function explore(id,layer){
 async function records(){
  const seq=++serial
  clearExport()
- const report=Number($('#report').value),layer=$('#layer').value,period=interval?.period,end=interval?.end
+ const layer=$('#layer').value,period=interval?.period,end=interval?.end
+ const report=layer==='gold'?$('#report').value:Number($('#report').value)
  $('#records').replaceChildren()
  $('#comparison').replaceChildren()
  $('#prev').disabled=$('#next').disabled=true
@@ -160,9 +172,18 @@ async function records(){
    $('#next').disabled=fieldMode||(page+1)*25>=res.total
  }catch{if(seq===serial){error();$('#count').textContent='Consulta interrompida.'}}
 }
-$('#report').onchange=()=>{location.hash='explorar/'+$('#report').value+'/'+(data.silver[$('#report').value]?$('#layer').value:'bronze')}
-
-$('#layer').onchange=()=>{history.replaceState(null,'','#explorar/'+$('#report').value+'/'+$('#layer').value);resetSearch();records()}
+$('#report').onchange=()=>{
+ const id=$('#report').value,layer=$('#layer').value
+ location.hash='explorar/'+id+'/'+(layer==='gold'||data.silver[id]?layer:'bronze')
+}
+$('#layer').onchange=()=>{
+ const layer=$('#layer').value
+ const current=$('#report').value
+ const id=layer==='gold'?'movimentos':lastSource
+ history.replaceState(null,'','#explorar/'+id+'/'+layer)
+ if(String(id)!==current||!interval)explore(id,layer)
+ else{resetSearch();records()}
+}
 $('#term').oninput=clearExport
 $('#column').onchange=clearExport
 $('#find').onsubmit=e=>{e.preventDefault();page=0;records()}
@@ -266,7 +287,8 @@ function show(){
  document.title='Nexus · '+title
  if(route==='financeiro')finance()
  if(route==='inicio')home()
- if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
+ if(route==='explorar'&&layer==='gold')explore(goldReports.some(r=>r.id===id)?id:'movimentos','gold')
+ else if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
  if(route==='mapa'){if(data.silver[id])selected=Number(id);map()}
 
  window.scrollTo(0,0)

@@ -16,6 +16,7 @@ from db import tx
 from dictionary_nexus import GRAIN, describe
 from fastapi import APIRouter, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field
+from finance_gold import DEST as GOLD
 from silver_catalog import FILE, TABLES
 from silver_reports import SCHEMA
 
@@ -143,8 +144,25 @@ def summary():
         return CACHE["result"]
 
 
+GoldReport = Literal["movimentos", "pmr", "pmp"]
+GOLD_FILTERS = {
+    "movimentos": "true",
+    "pmr": "rota='PMR' and situacao='Incluído'",
+    "pmp": "rota='PMP' and situacao='Incluído'",
+}
+
+
 @router.get("/periods/{report}")
-def periods(report: int):
+def periods(report: int | GoldReport):
+    if report in GOLD_FILTERS:
+        if not GOLD.exists():
+            return []
+        with duckdb.connect(config=CONFIG) as db:
+            latest = db.execute(
+                f"select max(dia) from read_parquet(?) where {GOLD_FILTERS[report]}",
+                [str(GOLD)],
+            ).fetchone()[0]
+        return [{"period": latest}] if latest else []
     if report not in REPORTS:
         raise HTTPException(404)
     with tx() as c:
@@ -157,8 +175,8 @@ def periods(report: int):
 
 
 class Page(BaseModel):
-    report: int
-    layer: Literal["bronze", "silver"]
+    report: int | GoldReport
+    layer: Literal["bronze", "silver", "gold"]
     period: str = Field(max_length=12)
     end: date | None = None
     page: int = Field(0, ge=0, le=100000)
@@ -235,6 +253,22 @@ def display_value(value):
 
 def read_page(p, output=None):
     r = p.report
+    if p.layer == "gold":
+        if r not in GOLD_FILTERS or not GOLD.exists():
+            raise HTTPException(404)
+        try:
+            start = date.fromisoformat(p.period)
+        except ValueError as exc:
+            raise HTTPException(422) from exc
+        end = p.end or start
+        check_range(start, end)
+        source = f"""select dia,rota,situacao,valor,banco,nome,documento,nf,titulo,dias,
+                     * exclude(dia,rota,situacao,valor,banco,nome,documento,nf,titulo,dias)
+                     from read_parquet(?) where dia between ? and ? and {GOLD_FILTERS[r]}"""
+        with duckdb.connect(config=CONFIG) as db:
+            return query_page(db, p, source, [str(GOLD), start, end], output)
+    if r not in REPORTS:
+        raise HTTPException(404)
     parts = partitions(p)
     empty = {"fields": [], "rows": [], "total": 0}
     if not parts:
@@ -285,86 +319,79 @@ def read_page(p, output=None):
                     maximum_object_size=1048576,
                 ).create_view("raw_source")
                 source = "select *,row_number() over () as ordinality from raw_source"
-        meta = db.execute(f"select * from ({source}) a limit 0", args).description
-        names = [quote(m[0]) for m in meta]
-        if max(p.sort, p.column) >= len(names):
-            raise HTTPException(422)
-        search = names if p.column < 0 else [names[p.column]]
-        sql = f"from ({source}) a"
-        if p.query:
-            sql += " where " + " or ".join(
-                f"contains(lower(cast({k} as varchar)),lower(?))" for k in search
-            )
-            args += [
-                p.query.replace(",", ".")
-                if str(meta[names.index(k)][1]).startswith("DECIMAL")
-                else p.query
-                for k in search
-            ]
-        counts = db.execute(
-            "select count(*),"
-            + ",".join(
-                f"count(*)-count(nullif(trim(cast({k} as varchar)),''))" for k in names
-            )
-            + " "
-            + sql,
-            args,
-        ).fetchone()
-        fields = [
-            {
-                "name": m[0],
-                "type": str(m[1]),
-                "blank": counts[i + 1],
-                "label": describe(m[0])[0],
-            }
-            for i, m in enumerate(meta)
-        ]
-        order = (
-            names[p.sort]
-            if p.sort >= 0
-            else (
-                "ordinality"
-                if p.layer == "bronze"
-                else "posicao_origem"
-                if r != 150
-                else "id"
-            )
-        )
-        tie = (
-            ",ordinality"
-            if p.layer == "bronze"
-            else ",posicao_origem"
-            if r != 150
-            else ",id,status"
-        )
-        query = (
-            "select * "
-            + sql
-            + " order by "
-            + order
-            + (" desc" if p.desc else " asc")
-            + tie
-        )
-        if output is not None:
-            from spreadsheet import write_book
+        return query_page(db, p, source, args, output)
 
-            if not counts[0]:
-                raise HTTPException(404)
-            write_book(output, db.execute(query, args), fields, p.layer)
-            return None
-        query += " limit 25 offset ?"
-        rows = db.execute(query, [*args, p.page * 25]).fetchall()
-        return {
-            "total": counts[0],
-            "fields": fields,
-            "rows": [[display_value(v) for v in row] for row in rows],
+
+def query_page(db, p, source, args, output):
+    meta = db.execute(f"select * from ({source}) a limit 0", args).description
+    names = [quote(m[0]) for m in meta]
+    if max(p.sort, p.column) >= len(names):
+        raise HTTPException(422)
+    search = names if p.column < 0 else [names[p.column]]
+    sql = f"from ({source}) a"
+    if p.query:
+        sql += " where " + " or ".join(
+            f"contains(lower(cast({k} as varchar)),lower(?))" for k in search
+        )
+        args += [
+            p.query.replace(",", ".")
+            if str(meta[names.index(k)][1]).startswith("DECIMAL")
+            else p.query
+            for k in search
+        ]
+    counts = db.execute(
+        "select count(*),"
+        + ",".join(
+            f"count(*)-count(nullif(trim(cast({k} as varchar)),''))" for k in names
+        )
+        + " "
+        + sql,
+        args,
+    ).fetchone()
+    fields = [
+        {
+            "name": m[0],
+            "type": str(m[1]),
+            "blank": counts[i + 1],
+            "label": describe(m[0])[0],
         }
+        for i, m in enumerate(meta)
+    ]
+    if p.layer == "gold":
+        default, tie = "dia", ",rid"
+    elif p.layer == "bronze":
+        default, tie = "ordinality", ",ordinality"
+    elif p.report == 150:
+        default, tie = "id", ",id,status"
+    else:
+        default, tie = "posicao_origem", ",posicao_origem"
+    order = names[p.sort] if p.sort >= 0 else default
+    query = (
+        "select * "
+        + sql
+        + " order by "
+        + order
+        + (" desc" if p.desc else " asc")
+        + tie
+    )
+    if output is not None:
+        from spreadsheet import write_book
+
+        if not counts[0]:
+            raise HTTPException(404)
+        write_book(output, db.execute(query, args), fields, p.layer)
+        return None
+    query += " limit 25 offset ?"
+    rows = db.execute(query, [*args, p.page * 25]).fetchall()
+    return {
+        "total": counts[0],
+        "fields": fields,
+        "rows": [[display_value(v) for v in row] for row in rows],
+    }
 
 
 @router.post("/page")
 def page(p: Page):
-    if p.report not in REPORTS:
-        raise HTTPException(404)
     with LOCK:
         try:
             return read_page(p)
@@ -379,8 +406,6 @@ def excel(p: Page):
     from fastapi.responses import FileResponse
     from starlette.background import BackgroundTask
 
-    if p.report not in REPORTS:
-        raise HTTPException(404)
     temp = TemporaryDirectory()
     try:
         output = Path(temp.name) / "dados.xlsx"

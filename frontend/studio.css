@@ -99,7 +99,7 @@ section{animation:enter .3s ease-out}
 .river g{transition:opacity .35s}
 .river .dim{opacity:.07}
 .ribbon{opacity:.35}
-.current{stroke-dasharray:4 34 14 100;animation:ripple var(--speed) linear var(--lag) infinite}
+.current{stroke-dasharray:4 34 14 100;animation:ripple var(--speed,var(--pace)) linear var(--lag) infinite}
 @keyframes ripple{to{stroke-dashoffset:-608}}
 #stream{margin-left:6px}
 #streamInfo,.macro{color:var(--soft)}
@@ -110,8 +110,9 @@ section{animation:enter .3s ease-out}
 
 .river g{cursor:pointer}
 .river g:hover .ribbon{opacity:.75}
-.river .progress,.river .current{opacity:0}
-.river .current{animation-play-state:paused}
+.river .progress{opacity:0}
+.river .current{opacity:.8;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.river .current{display:none}}
 .river .inCycle .ribbon{opacity:.2}
 .river .inCycle .progress{opacity:.85;transition:stroke-dasharray .7s}
 .river .busy .current{stroke:#e4ffff;opacity:1;animation-play-state:running}
@@ -119,4 +120,4 @@ section{animation:enter .3s ease-out}
 #streamActivity{min-height:1.5em}
 #explorar .range{border:none;padding:14px 0 0}
 #explorar .sources{justify-content:flex-start}
-#explorar .sources label:first-child{flex:0 1 360px}
+#explorar .sources label:last-child{flex:0 1 360px}

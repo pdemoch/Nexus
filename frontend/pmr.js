@@ -321,9 +321,7 @@ let pay=false,metric='PMR',labelsUI=profiles.PMR
 const dimension=v=>pay?v.split('|').map(code=>describe('produtos',code)).join(' + '):v
 const byRoute=new Map()
 window.renderFinance=kind=>{
- const resetPeriod=window.openSixMonths===kind
- window.openSixMonths=null
- if(kind!==metric||!params||resetPeriod){
+ if(kind!==metric||!params){
   clearTimeout(lookupTimer)
   if(params)byRoute.set(metric,{params,index,order,descending})
   metric=kind;pay=kind==='PMP';labelsUI=profiles[kind]
@@ -346,7 +344,7 @@ window.renderFinance=kind=>{
   regional.querySelector('legend').textContent=pay?'Tipos na nota':'Regionais'
   regional.open=false
   $('#pmrRegions').replaceChildren()
-  const state=resetPeriod?null:byRoute.get(kind)
+  const state=byRoute.get(kind)
   if(!state){params=null;defaults();apply();return}
   ;({params,index,order,descending}=state)
   $('#pmrFrom').value=params.start
