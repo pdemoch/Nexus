@@ -3,7 +3,6 @@ const terms={realizado:'PMR',venc:'Vencimento real',previsto:'Contratual'}
 const content=$('#pmrResults'),form=$('#pmrFilters')
 let params,index=0,order='',descending=true
 const period=d=>d.toISOString().slice(0,7)
-const cash=['VL','BL']
 const labels={
  tipo:{PA:'Inclusão de pagamento antecipado',CM:'Correção monetária',VL:'Baixa com entrada de caixa',BL:'Baixa em lote',CP:'Compensação',BA:'Baixa sem caixa',DC:'Desconto',JR:'Juros',MT:'Multa',RA:'Recebimento antecipado',ES:'Estorno de baixa',E2:'Estorno em carteira descontada',V2:'Baixa em carteira descontada',M2:'Multa em carteira descontada',J2:'Juros em carteira descontada',D2:'Desconto em carteira descontada'},
  motivo:{FAT:'Geração de fatura',DEB:'Débito em conta corrente',DAC:'Dação em pagamento',CEC:'Compensação entre carteiras',STP:'Substituição de título provisório',AGL:'Aglutinação de impostos',LIQ:'Liquidação',CDD:'Cessão de direitos',CMP:'Compensação',NOR:'Normal',DEV:'Devolução',NCC:'Nota de crédito do cliente',ANT:'Antecipação'},
@@ -94,63 +93,6 @@ async function exportSheet(e,client){
 function measure(v){
  return v==null?'—':'<span class="band '+(v<=30?'low':v<=60?'mid':'high')+'">'+days(v)+'</span>'
 }
-function monthSeries(rows){
- const found=new Map(rows.map(g=>[g.grupo,g]))
- const out=[]
- for(let m=params.start;m<=params.end;){
-  out.push(found.get(m)||{grupo:m,realizado:null,movimentos:0})
-  if(m===params.end)break
-  const [y,n]=m.split('-').map(Number)
-  m=n===12?(y+1)+'-01':y+'-'+String(n+1).padStart(2,'0')
- }
- return out
-}
-const seriesNames={volume:'Recebido (R$)',realizado:'PMR',venc:'Vencimento real',previsto:'Contratual'}
-const compactMoney=new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1})
-function niceScale(max){
- if(max<=0)return 1
- const unit=10**Math.floor(Math.log10(max))
- return Math.ceil(max/unit*2)*unit/2
-}
-function lineSeries(groups,key,y){
- let path='',last=null
- groups.forEach((g,i)=>{
-  const value=g[key]
-  if(value==null){last=null;return}
-  const x=100*i+50,top=y(value)
-  path+=last==null?'M'+x+' '+top:'L'+x+' '+top
-  last=top
- })
- return '<path class="'+key+'" d="'+path+'" fill="none" vector-effect="non-scaling-stroke"/>'
-}
-function monthlyChart(groups){
- const keys=['previsto','venc','realizado']
- const values=groups.flatMap(g=>keys.map(k=>g[k])).filter(v=>v!=null)
- const maxDays=niceScale(Math.max(...values)),minDays=Math.min(0,...values)
- const maxCash=niceScale(Math.max(...groups.map(g=>Number(g.total)||0)))
- const y=v=>240*(maxDays-v)/(maxDays-minDays)
- const width=100*groups.length
- const ticks=[0,.25,.5,.75,1].map(p=>'<div class="tick" style="top:'+p*240+'px"><span>'+compactMoney.format((1-p)*maxCash)+'</span><span>'+fmt(roundedDays(maxDays-(maxDays-minDays)*p))+'</span></div>').join('')
- const curves='<svg aria-hidden="true" viewBox="0 0 '+width+' 240" preserveAspectRatio="none">'+keys.map(k=>lineSeries(groups,k,y)).join('')+'</svg>'
- const columns=groups.map((g,i)=>{
-  const missing=g.realizado==null
-  const info=missing?'Sem '+labelsUI.events:[money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
-  const markers=keys.map(k=>g[k]==null?'':'<i class="'+k+'" style="top:'+y(g[k])+'px"></i>').join('')
-  return '<button data-months="'+i+'" aria-label="'+esc(brDate(g.grupo)+' · '+info)+'">'+
-   (missing?'':'<u style="height:'+240*Number(g.total)/maxCash+'px"></u>')+markers+
-   '<b>'+(missing?'—':fmt(roundedDays(g.realizado))+' d')+'</b><span>'+brDate(g.grupo)+'</span></button>'
- }).join('')
- return '<article class="plot monthly"><h2>'+(pay?'Pagamentos':'Recebimentos')+' e prazos por mês</h2>'+
- '<div class="comboKey" role="group" aria-label="Séries visíveis">'+Object.entries(seriesNames).map(([k,v])=>'<button class="'+k+'" data-series="'+k+'" aria-pressed="true" title="Mostrar ou ocultar '+v+'">'+v+'</button>').join('')+'</div>'+
- '<div class="plotScroll"><div class="combo" style="min-width:'+(groups.length*78+104)+'px"><div class="trend"><div class="axis"><span>R$</span><span>Dias</span></div>'+ticks+curves+columns+'</div></div></div></article>'
-}
-function regionalChart(groups){
- const peak=Math.max(1,...groups.map(g=>g.realizado))
- return '<article class="plot"><h2>Prazo por '+labelsUI.group+'</h2><div class="regions">'+groups.map((g,i)=>{
-  const info=[dimension(g.grupo),money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
-  return '<button aria-label="'+esc(info)+'" data-regions="'+i+'"><span>'+esc(dimension(g.grupo))+'</span><i><u style="width:'+100*g.realizado/peak+'%"></u></i><b>'+fmt(roundedDays(g.realizado))+' d</b></button>'
- }).join('')+'</div></article>'
-}
 function hint(button,html){
  const tip=$('#pmrTip')
  const hide=()=>{if(tip.anchor===button)tip.hidden=true}
@@ -170,27 +112,6 @@ document.addEventListener('scroll',()=>{
  const tip=$('#pmrTip')
  if(tip&&!tip.hidden&&!tip.anchor?.matches(':hover,:focus-visible'))tip.hidden=true
 },true)
-function bindCharts(r){
- const legend=all('[data-series]')
- legend.forEach(button=>button.onclick=()=>{
-  const active=button.getAttribute('aria-pressed')==='true'
-  button.setAttribute('aria-pressed',String(!active))
-  const key=button.dataset.series
-  const selector=key==='volume'?'.trend u':'.trend .'+key+(key==='realizado'?',.trend b':'')
-  all(selector).forEach(el=>el.classList.toggle('seriesOff',active))
-  const visible=legend.filter(el=>el.getAttribute('aria-pressed')==='true')
-  legend.forEach(el=>el.disabled=visible.length===1&&visible[0]===el)
- })
- for(const key of ['months','regions']){
-  all('[data-'+key+']').forEach((button,i)=>{
-   const g=r[key][i]
-   hint(button,'<strong>'+esc(key==='months'?brDate(g.grupo):dimension(g.grupo))+'</strong>'+
-    (g.realizado==null?'<p>Sem '+labelsUI.events+' neste mês. O prazo não é zero.</p>':
-     Object.entries(terms).map(([k,v])=>'<div>'+v+'<b>'+days(g[k])+'</b></div>').join('')+
-     '<div>'+fmt(g.movimentos)+' mov.<b>'+money(g.total)+'</b></div>'))
-  })
- }
-}
 const listCols={cliente:'Razão social',codigos:'Códigos',segmentos:'Segmento',movimentos:'Baixas',total:'Recebido',...terms}
 const detailCols={nota:'Documento',parcela:'Parcela',dia:'Movimento',valor:'Valor lançado',peso:'No PMR',realizado:'Prazo',titulo:'Emissão do título',especie:'Espécie',produtos:'Tipos de produto',cnpj:'CNPJ',codigo:'Cliente',loja:'Loja',filial:'Filial',serie:'Série',emissao:'Emissão NF',valor_titulo:'Valor título',contratado:'Venc. contratual',vencimento:'Venc. real',venc:'Prazo real',previsto:'Prazo contratado',atraso:'Atraso (dias)',tipo:'Tipo',motivo:'Motivo E5',regional:'Regional',segmento:'Segmento',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
 function display(k,v){
@@ -319,34 +240,14 @@ function grid(items,client=false,sorted=order,down=descending){
  const heads=Object.entries(cols).map(([k,v])=>'<button data-pmrsort="'+k+'">'+v+(k===sorted?(down?' ↓':' ↑'):' ↕')+'</button>')
  return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" aria-expanded="false" data-openpmr="'+i+'">'+esc(r[k]||'Sem número')+(client&&!r.chave?'<small>Conferir vínculo</small>':'')+'</button>')),client?'Movimentos':pay?'Fornecedores':'Clientes')
 }
-function paymentSummary(r,c,included){
- const amounts='<h3>Composição do título · histórico completo</h3><p>Valor original '+money(r.valor_titulo)+' · Juros '+money(c.juros)+' · Multas '+money(c.multa)+' · Descontos '+money(c.descontos)+' · Compensações CP '+money(c.compensacoes)+'</p>'
- const checked=c.conciliado
-  ? '<p class="low">O total pago de '+money(c.baixas)+' confere com o título após os acréscimos e abatimentos.</p>'
-  : c.diferenca!=null?'<p>Diferença a conferir '+money(c.diferenca)+' após juros, multas, descontos e compensações. Essa diferença não comprova saldo em aberto.</p>'
-  : '<p>Conferência inconclusiva. Verifique os lançamentos e os vínculos do título antes de interpretar o saldo.</p>'
- const note=c.com_encargos?'<p>'+(c.conciliado?'Os encargos já estão no valor das baixas. Somá-los novamente duplicaria o valor dos encargos.':'Não foi possível confirmar o pagamento dos encargos. Juros (JR) e multas (MT) isolados ficam fora do PMP.')+'</p>':''
- return amounts+checked+note+(!r.nf?'<p>Sem nota fiscal de entrada vinculada. Este título fica fora do PMP operacional.</p>':'')+
-  '<h3>'+money(included)+' considerados no PMP · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
-}
-function bankMovement(x){
- const direction=x.recpag==='R'?'Recebimento (R)':x.recpag==='P'?'Pagamento (P)':'Direção não informada'
- const bank=x.banco?.trim()
- return esc(direction)+'<small>'+(bank?'Banco '+esc(bank):'Sem banco informado')+'</small>'
-}
 async function detail(key,body,client){
  body.textContent='Consultando nota e baixas…'
  try{
-  const {history:h,products,reconciliation}=await api(labelsUI.api+'/title',{key,query:{...params,client}})
+  const {history:h,products,reconciliation,totals}=await api(labelsUI.api+'/title',{key,query:{...params,client}})
   if(!body.isConnected)return
   const r=h[0]
-  const sum=rows=>rows.reduce((a,x)=>a+Math.round(Number(x.valor)*100),0)/100
-  const vl=sum(h.filter(x=>cash.includes(x.tipo)&&x.motivo!=='CMP'&&x.banco?.trim()&&x.recpag===(pay?'P':'R')))
-  const cp=sum(h.filter(x=>x.tipo==='CP'||x.tipo==='BA'&&x.motivo==='CMP'))
-  const dc=sum(h.filter(x=>x.tipo==='DC'))
-  const included=sum(h.filter(x=>x.peso!=null))
-  const balance=r.valor_titulo-vl-cp-dc
-  const breakdown=pay?paymentSummary(r,reconciliation,included):'<h3>Histórico completo do título</h3><p>Baixas VL/BL com banco e direção R '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
+  const {paid:vl,compensation:cp,discount:dc,included,balance}=totals
+  const breakdown=pay?paymentSummary(r,reconciliation,included,params):'<h3>Histórico completo do título</h3><p>Baixas VL/BL com banco e direção R '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
    (!r.nf?'<p>Sem nota fiscal de '+labelsUI.invoice+' vinculada. Este título não entra no '+metric+'.</p>':r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Valores brutos antes de reversões.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
    '<p>O desconto informado na baixa é uma referência. Somamos apenas o lançamento DC no resumo de descontos, sem descontá-lo novamente do valor '+labelsUI.verb+'.</p>'+
    '<h3>'+money(included)+' '+labelsUI.verb+'s no período · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
@@ -360,6 +261,7 @@ async function detail(key,body,client){
  }catch{body.textContent='Não foi possível abrir o documento.'}
 }
 async function render(){
+ const {monthlyChart,regionalChart,bindCharts}=financeCharts({terms,pay,labelsUI,dimension,hint})
  const token=++serial
  $('#pmrExcel').disabled=true
  $('#pmrApplied').textContent=rangeText()
@@ -369,7 +271,7 @@ async function render(){
   if(token!==serial)return
   const s=r.summary
   regionOptions(r.region_options)
-  if(s.movimentos)r.months=monthSeries(r.months)
+  if(s.movimentos)r.months=monthSeries(r.months,params)
   $('#pmrExcel').disabled=!s.movimentos
   content.innerHTML='<div class="pmrMetrics">'+Object.entries(terms).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
    '<div><span>'+listCols.total+'</span><strong>'+money(s.total)+'</strong></div></div>'+
@@ -412,8 +314,8 @@ window.renderFinance=kind=>{
   clearTimeout(lookupTimer)
   if(params)byRoute.set(metric,{params,index,order,descending})
   metric=kind;pay=kind==='PMP';labelsUI=profiles[kind]
-  terms.realizado=seriesNames.realizado=listCols.realizado=kind
-  seriesNames.volume=labelsUI.amount+' (R$)'
+  terms.realizado=listCols.realizado=kind
+
   listCols.total=labelsUI.amount
   listCols.segmentos=pay?'Filiais':'Segmento'
   detailCols.codigo=labelsUI.party

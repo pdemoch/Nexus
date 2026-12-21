@@ -27,7 +27,7 @@ setupRange(async(start,end)=>{
 function filter(){
   const term=$('input').value.trim().toLowerCase()
   let count=0
-  for(const row of $('tbody').rows){
+  for(const row of $('#reports tbody').rows){
     row.hidden=!!volumes&&!volumes.has(Number(row.dataset.report))||!row.cells[0].textContent.toLowerCase().includes(term)||!!$('select').value&&row.cells[2].textContent!==$('select').value
     if(!row.hidden) count++
   }
@@ -79,9 +79,9 @@ function draw({reports,control:c,run:r,workers=[],eta}){
   $('#reuse').textContent=fmt(sum('reused'))+' arquivos reutilizados neste ciclo · '+bytes(sum('saved'))+' mantidos sem substituição.'
   for(const [i,x] of reports.entries()){
     const state=x.error||x.warning?'Atenção':x.busy?'<em>Extraindo</em>':x.total&&x.done===x.total?'Concluído':'Na fila'
-    let row=$('tbody').rows[i]
+    let row=$('#reports tbody').rows[i]
     if(!row){
-      row=$('tbody').insertRow()
+      row=$('#reports tbody').insertRow()
       row.innerHTML='<td><button><code>'+x.id+'</code> '+x.name+' ↗</button></td>'+'<td></td>'.repeat(6)
       row.querySelector('button').onclick=()=>{
         $('dialog').dataset.id=x.id

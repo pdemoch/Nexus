@@ -450,6 +450,35 @@ def reconcile_title(history):
     }
 
 
+def title_totals(history, pay):
+    """Only published weights count toward the selected period."""
+    from decimal import Decimal
+
+    zero = Decimal(0)
+    included = sum((Decimal(str(x["peso"])) for x in history if x["peso"] is not None), zero)
+    if pay:
+        return {"included": included}
+
+    paid = compensation = discount = zero
+    for row in history:
+        value = Decimal(str(row["valor"] or 0))
+        kind = row["tipo"]
+        if kind in ("VL", "BL") and row["motivo"] != "CMP" and (row["banco"] or "").strip() and row["recpag"] == "R":
+            paid += value
+        elif kind == "CP" or (kind == "BA" and row["motivo"] == "CMP"):
+            compensation += value
+        elif kind == "DC":
+            discount += value
+    original = history[0]["valor_titulo"]
+    return {
+        "included": included,
+        "paid": paid,
+        "compensation": compensation,
+        "discount": discount,
+        "balance": None if original is None else Decimal(str(original)) - paid - compensation - discount,
+    }
+
+
 def _title(p: Title, pay):
     with connection(pay) as db:
         q = p.query or Query(start="1000-01", end="9999-12")
@@ -488,5 +517,6 @@ def _title(p: Title, pay):
         return {
             "history": history,
             "products": items,
+            "totals": title_totals(history, pay),
             "reconciliation": reconcile_title(history) if pay else None,
         }

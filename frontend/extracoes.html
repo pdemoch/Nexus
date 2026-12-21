@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nexus · Extrações</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="navigation.css"><script defer src="range.js"></script><script defer src="navigation.js"></script><script defer src="app.js"></script></head>
+<title>Nexus · Extrações</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="navigation.css"><script defer src="range.js"></script><script defer src="navigation.js"></script><script defer src="app.js"></script><link rel="stylesheet" href="design-system.css"><script defer src="core/publication.js"></script></head>
 <body>
 <main><div class="line"><div><small>Gobi &nbsp; / &nbsp; Bronze</small><h1>Extrações</h1></div>
 <div class="actions"><button id="scheduler" role="switch" aria-label="Extração programada a cada 30 minutos" aria-describedby="schedule" aria-checked="false" disabled><span>Agenda</span></button><button hidden id="retry">Repetir falhas</button><button id="toggle" disabled>Aguarde</button></div></div>
@@ -28,7 +28,7 @@
 <div class="line"><span>Linhas na Bronze</span><strong id="rows">—</strong></div></div>
 </section>
 <div class="foot"><span id="schedule"></span><span id="fail"></span></div><details><summary>Como funciona a agenda?</summary><p>A cada 30 minutos, o Nexus consulta os três meses anteriores e o mês atual. No primeiro ciclo a partir das 03h de Brasília, consulta os 12 meses anteriores e o mês atual. Aos domingos, essa revisão inclui todo o histórico desde 01/01/2021. Cada ciclo inclui os snapshots. Se uma carga demorar mais de 30 minutos, a próxima aguarda sua conclusão.</p></details><div id="alerts" role="status"></div>
-<nav aria-label="Dados da extração"><button data-view="reports" aria-pressed="true">Relatórios</button><button data-view="workers" aria-pressed="false">Workers</button><button data-view="disk" aria-pressed="false">Armazenamento</button></nav>
+<div id="publications">Consultando publicações…</div><nav aria-label="Dados da extração"><button data-view="reports" aria-pressed="true">Relatórios</button><button data-view="workers" aria-pressed="false">Workers</button><button data-view="disk" aria-pressed="false">Armazenamento</button></nav>
 <div id="reports"><div class="filters"><input type="search" aria-label="Filtrar relatórios" placeholder="Buscar nome ou código">
 <select aria-label="Filtrar por estado"><option value="">Todos os estados</option><option>Extraindo</option><option>Na fila</option><option>Concluído</option><option>Atenção</option></select><button type="button" id="dates" aria-expanded="false" aria-controls="dateRange">Intervalo</button></div><form class="range" id="dateRange" hidden>
 <label>De<input type="date" lang="pt-BR" id="startDate" required></label>

@@ -1,0 +1,52 @@
+:root{--signal:#7df9dc;--glow:#a7cbff;--quiet:#b1c5d8;--attention:#ffd197;--fault:#ffabb6;--title:Oxanium,Outfit,sans-serif;--response:180ms}
+:is(.indicator,.cycleLog summary,.finding summary,.reviewLine button):focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.pipeline{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,25%);gap:clamp(22px,3vw,58px);align-items:stretch;margin:24px 0}
+.flowLayers{min-width:0;display:flex;flex-direction:column;justify-content:space-between}
+.pipeline .totals{margin:0}
+.pipeline .totals strong{font-size:clamp(27px,3.5vw,75px)}
+#goldResults{position:relative;display:flex;flex-direction:column;justify-content:space-between;padding-left:clamp(16px,2vw,32px);background:radial-gradient(ellipse 65% 100% at left,#16465666,transparent)}
+#goldResults:before{content:"";position:absolute;inset:0 auto 0 0;width:1px;background:linear-gradient(transparent,#69f6d6,transparent)}
+.goldLabel{color:var(--signal);font:650 20px var(--title)}
+.goldLabel span,.publishStamp{display:block;font:500 14px/1.5 Outfit,sans-serif;color:var(--quiet)}
+.indicator{position:relative;display:grid;gap:2px;padding-block:12px;color:var(--signal);transition:transform var(--response)}
+.indicator:nth-child(3){color:#c2b5ff}
+.indicator:before{content:"";position:absolute;left:calc(-1 * clamp(16px,2vw,32px) - 4px);top:47%;height:9px;width:9px;border-radius:50%;background:currentColor;box-shadow:0 0 16px currentColor}
+.indicator strong{font:650 clamp(27px,3vw,54px)/1.16 var(--title);color:var(--ink);letter-spacing:-.04em}
+.indicator span:last-child{color:var(--quiet)}
+.indicator:hover strong,.indicator:focus-visible strong{color:inherit}
+.indicator:active{transform:scale(.98)}
+#flow .macro strong{font-size:clamp(21px,2.5vw,44px)}
+#priority,#bankChecks,#publications{padding:16px 0;margin:8px 0 20px;border-block:1px solid var(--line)}
+#priority p,#bankChecks p,.cycleLog p,.stages span{color:var(--quiet)}
+.reviewLine,.finding summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 0}
+.reviewLine{color:var(--attention)}
+.finding{border-top:1px solid var(--line);padding:0;background:none}
+.finding summary{color:var(--ink);justify-content:flex-start;cursor:pointer}
+.finding summary:before{content:"+";color:var(--quiet);font:600 22px var(--title)}
+.finding[open] summary:before{content:"−"}
+.finding summary strong{margin-left:auto;color:var(--signal)}
+.finding.review strong{color:var(--attention)}
+.finding.critical strong{color:var(--fault)}
+.finding a{text-decoration:underline;text-underline-offset:3px}
+.finding a,.cycleLog summary{color:var(--signal);cursor:pointer}
+.finding p{margin:0 0 15px 26px;max-width:90ch}
+.stages{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:24px}
+.stages b,.stages span{display:block}
+.stages b{font:650 17px var(--title);color:var(--signal)}
+.stages>div:first-child b{color:var(--attention)}
+.stages>div:last-child b{color:#c2b5ff}
+.cycleLog{margin-top:12px}
+.cycleScroll{max-width:100%;overflow:auto}
+.cycleScroll table{min-width:940px;width:100%}
+.cycleScroll :is(td,th){text-align:right;white-space:nowrap}
+.cycleScroll :is(td,th):nth-child(-n+3){text-align:left}
+@media(max-width:1100px){.pipeline{grid-template-columns:1fr}#goldResults{display:grid;grid-template-columns:1fr 1fr;gap:14px}.goldLabel,.publishStamp{grid-column:1/-1}.indicator:before{display:none}.stages{grid-template-columns:1fr 1fr}.stages>div:last-child{grid-column:1/-1}}
+@media(max-width:600px){.pipeline .totals strong{font-size:6vw}.stages,#goldResults{grid-template-columns:1fr}.finding summary strong{margin-left:0}.pipeline .totals{gap:12px}.stages{gap:12px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+.lineage{margin-top:12px}
+.lineage>div{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+.lineage b{font:650 18px var(--title);color:var(--signal)}
+.lineage a{border-bottom:1px solid var(--line);padding:6px 0;color:var(--quiet)}
+.lineage a:before{content:'→';padding-right:8px;color:var(--signal)}
+.lineage a:hover{border-color:var(--signal);color:var(--ink)}

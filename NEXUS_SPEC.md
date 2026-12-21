@@ -166,3 +166,11 @@ Ao interpretar novos campos e siglas, consultar a documentação oficial do Prot
 Na SE5 (592), exigir E5_BANCO preenchido após remover espaços e E5_RECPAG compatível com o título para toda baixa elegível. Recebimento R exige SE1 e pagamento P exige SE2. O banco sozinho não qualifica o movimento. Preservar as demais regras de caixa, estorno, vínculo fiscal, Linea e escopo operacional, inclusive em FT. Sem banco ou com direção divergente, manter o movimento na auditoria sem peso. Durante a migração, preservar a Gold publicada até que todo dia com movimentos tenha o novo leiaute.
 
 Na meta 630, manter ZMT_CNPJ como texto e preservar todas as linhas. O CNPJ é dimensão de análise e não constitui chave única. Não inferir loja, remover duplicatas nem substituir CNPJ ausente.
+
+## Publicação e integridade financeira
+
+A visão geral mostra a Bronze, a Silver e a última Gold disponível. A Gold usa os seis meses fechados em Brasília, sem filtros individuais, com os mesmos pesos dos painéis financeiros. O horário da publicação é independente da consulta e da execução em curso. Informar quando as fontes financeiras mudarem depois da publicação. Exibir período e acesso ao grafo das fontes.
+
+Integridade mantém a rota #qualidade para os favoritos existentes. Separar divergências de processamento, lacunas cadastrais, vínculos financeiros em revisão e compensações esperadas. FT em revisão apresenta volume bruto, sem projeção de impacto sobre o prazo. Distinguir a cobertura histórica do 630 do intervalo dos indicadores. Extrações compara as seis últimas execuções, incluindo a atual. O volume das tarefas concluídas inclui arquivos reutilizados e não equivale a crescimento físico do armazenamento.
+
+GET /api/engineering/publication consulta os resultados publicados e o histórico em modo de leitura. O resumo financeiro é reutilizado por versão da Gold e período. Totais do dossiê usam os pesos da Gold no servidor. Validar paridade com os dois painéis em check_finance.py.

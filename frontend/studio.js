@@ -11,7 +11,7 @@ function cell(value,field){
 }
 const table=(head,rows,label)=>'<div class="scroll" role="region" tabindex="0" aria-label="'+label+'"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 const jump=(id,layer,text)=>'<button class="link" data-open="'+id+'" data-layer="'+layer+'">'+text+' ↗</button>'
-const pages={financeiro:'Financeiro',inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Qualidade'}
+const pages={financeiro:'Financeiro',inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Integridade'}
 let data,route,serial=0,page=0,sort=-1,desc=false,fieldMode=false,compare=false,selected=150
 async function api(path,body){
   const res=await fetch('/api/engineering/'+path,{method:body?'POST':'GET',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:body?JSON.stringify(body):null,cache:'no-store',signal:AbortSignal.timeout(180000)})
@@ -19,82 +19,6 @@ async function api(path,body){
   return res.json()
 }
 function error(){ $('#notice').textContent='Dados indisponíveis. Clique em Atualizar para tentar novamente.' }
-function home(){
- const sources=data.reports.slice().sort((a,b)=>b.n-a.n)
- const silver=Object.values(data.silver)
- const bronze=sources.reduce((total,r)=>total+(r.n||0),0)
- const published=silver.reduce((total,s)=>total+s.rows,0)
- const size=sources.reduce((total,r)=>total+(r.size||0),0)
- const active=data.run&&!data.run.ended
- const paths=sources.map((r,i)=>{
-
-   const t=i/Math.max(1,sources.length-1)
-   const width=1+19*Math.sqrt((r.n||0)/Math.max(1,bronze))
-   const y=36+t*228
-   const d='M 12 '+y+' C 215 '+y+' 244 '+(422-430*t)+' 504 '+(156+38*Math.sin(6*t))+' S 814 '+(20+t*220)+' 988 '+y
-   const ready=!!data.silver[r.id]
-   return '<g data-stream="'+r.id+'" style="--speed:'+(4+i*.28)+'s;--lag:-'+i*.78+'s"><path class="ribbon" d="'+d+'" stroke-width="'+width+'"/><title>'+esc(r.name)+'</title><path class="progress" pathLength="100" d="'+d+'" stroke-width="'+width+'"/><path class="current" d="'+d+'" stroke-width="'+Math.max(1,width*.23)+'"/><circle cx="12" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="#ffbb89"/><circle cx="988" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="'+(ready?'#6df6d5':'#556575')+'"/></g>'
- }).join('')
- $('#flow').innerHTML='<article class="river"><div class="line"><small id="liveStatus">Gobi · '+(active?'Extração em andamento':data.run?'Última carga encerrada':'Aguardando carga')+'</small><a class="link" href="extracoes.html">Ver extrações ↗</a></div>'+
- '<div class="totals"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>linhas de origem · '+bytes(size)+'</p></div><div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>linhas publicadas · '+bytes(data.silverBytes)+'</p></div></div>'+
- (bronze||active?'<svg aria-hidden="true" viewBox="0 -45 1000 350" preserveAspectRatio="none"><defs><linearGradient id="riverColor"><stop stop-color="#ffae76"/><stop offset=".32" stop-color="#f2a5ff"/><stop offset=".64" stop-color="#77aaff"/><stop offset="1" stop-color="#61ffe1"/></linearGradient></defs>'+paths+'</svg>':'<p>Sem dados na Bronze.</p>')+
- '<div class="line"><label>Destacar fluxo <select id="stream"><option value="">Todas as fontes</option>'+sources.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')+'</select></label><span id="streamInfo" role="status"></span></div><p id="streamActivity"></p></article>'+
- '<div class="macro"><a href="#qualidade"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#qualidade"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a><a href="#financeiro"><strong>PMR</strong>Painel Financeiro ↗</a></div>'
- const highlight=()=>{
-   const id=$('#stream').value
-   const r=sources.find(s=>String(s.id)===id)
-   all('[data-stream]').forEach(g=>g.classList.toggle('dim',!!id&&g.dataset.stream!==id))
-   const live=activity?.reports.find(x=>String(x.id)===id)
-   $('#streamActivity').textContent=live?describeActivity(live):activity?.run&&!activity.run.ended?'As linhas claras mostram o avanço das tarefas. Os pulsos indicam workers em atividade.':''
-   $('#streamInfo').textContent=r?fmt(r.n)+' na Bronze → '+fmt(data.silver[id]?.rows)+' na Silver':'Espessura por volume de linhas'
- }
- $('#stream').onchange=highlight
- all('[data-stream]').forEach(g=>g.onclick=()=>{
-   $('#stream').value=$('#stream').value===g.dataset.stream?'':g.dataset.stream
-   highlight()
- })
- highlight()
- pollActivity()
-}
-let activity=null,polling=false
-function describeActivity(r){
- return r.id+' · '+r.name+' · '+fmt(r.done||0)+' de '+fmt(r.total||0)+' tarefas · '+fmt(r.busy||0)+' workers ativos'+(r.failed?' · '+fmt(r.failed)+' falhas':'')
-}
-async function pollActivity(){
- if(polling||route!=='inicio'||document.hidden)return
- polling=true
- try{
-   const res=await fetch('/api/status',{cache:'no-store',signal:AbortSignal.timeout(8000)})
-   if(!res.ok)throw Error()
-   const current=await res.json()
-   if(route!=='inicio')return
-   activity=current
-   const running=current.run&&!current.run.ended
-   const sum=k=>current.reports.reduce((n,r)=>n+(r[k]||0),0)
-   const busy=sum('busy'),total=sum('total')
-   const state=!current.run?'Aguardando carga':!running?'Última carga encerrada':!current.control.enabled?'Extração pausada':busy?'Extraindo':'Aguardando workers'
-   $('#liveStatus').textContent='Gobi · '+state+(running?' · '+fmt(busy)+' workers · '+fmt(sum('done'))+' / '+fmt(total)+' tarefas':'')
-   for(const r of current.reports){
-     const g=$('[data-stream="'+r.id+'"]')
-     if(!g)continue
-     g.classList.toggle('busy',!!running&&!!r.busy)
-     g.classList.toggle('inCycle',!!running&&!!r.total)
-     g.style.setProperty('--speed',Math.max(.85,3.2/(1+(r.busy||0)*.35))+'s')
-     g.querySelector('.progress').style.strokeDasharray=(r.total?100*r.done/r.total:0)+' 100'
-     g.querySelector('title').textContent=describeActivity(r)
-   }
-   $('#stream').onchange()
- }catch{
-   if(route==='inicio'){
-     activity=null
-     $('#liveStatus').textContent='Gobi · Atividade indisponível'
-     all('[data-stream]').forEach(g=>g.classList.remove('busy','inCycle'))
-     $('#stream').onchange()
-   }
- }finally{polling=false}
-}
-setInterval(pollActivity,5000)
-document.addEventListener('visibilitychange',pollActivity)
 document.addEventListener('click',e=>{
  const btn=e.target.closest('[data-open]')
  if(!btn)return
@@ -246,26 +170,6 @@ $('#prev').onclick=()=>{page--;records()}
 $('#next').onclick=()=>{page++;records()}
 $('#fields').onclick=()=>{fieldMode=!fieldMode;$('#fields').setAttribute('aria-pressed',fieldMode);records()}
 $('#compare').onclick=()=>{compare=!compare;$('#compare').setAttribute('aria-pressed',compare);records()}
-function quality(){
- const meta=data.materializations||{}
- const dates=Object.values(meta).filter(m=>m.invalidDates!=null&&!Object.keys(m.errors).length)
- const errors=data.sync?Object.keys(data.sync.errors||{}).length+Object.values(meta).reduce((n,m)=>n+Object.keys(m.errors).length,0):null
- let equal=0
- const list=data.reports.map(r=>{
-   const m=meta[r.id],s=data.silver[r.id]
-   const delta=s?s.rows-(r.n||0):null
-   if(delta===0)equal++
-   const links=data.links.filter(l=>l.from===r.id||l.to===r.id)
-   const message=!s?(m?'Verificar carga':'Aguardando'):delta===0?'Contagem igual':r.id===152&&delta<0?'Último por código':'Revisar diferença'
-   return [jump(r.id,s?'silver':'bronze',r.id+' · '+esc(r.name)),fmt(r.n),fmt(s?.rows),fmt(delta),fmt(s?m?.invalidDates:null),links.length+' / '+links.filter(l=>l.candidate).length,message]
- })
- const values=[['Contagens iguais',equal+' / '+list.length],['Datas inválidas · '+dates.length+' fontes',dates.length?fmt(dates.reduce((n,m)=>n+m.invalidDates,0)):'—'],['Erros de processamento',fmt(errors)],['Relações em análise',fmt(data.links.filter(l=>l.candidate).length)]]
- $('#checks').innerHTML=values.map(([name,n])=>'<article>'+name+'<p class="num">'+n+'</p></article>').join('')
- const q=data.quality
- const sales=[['IDs repetidos preservados',q.repeated],['Gerente na coordenação',q.manager],['Sem coordenador',q.noCoordinator],['Sem executivo',q.noExecutive],['Bonificações',q.bonus]]
- $('#validation').innerHTML='<div class="line"><h2>Reconciliação das fontes</h2><a class="link" href="#mapa">Investigar relações ↗</a></div><p>O traço indica verificação indisponível. A Silver mantém o último produto por código no 152.</p>'+table(['Relatório','Bronze','Silver','Diferença','Datas inválidas','Relações / hipóteses','Resultado'],list,'Reconciliação')+
- '<details><summary>150 · Regras de pedidos e vendas</summary>'+table(['Regra','Total'],sales.map(([label,n])=>[label,fmt(n)]),'Vendas')+'</details>'
-}
 let scale=1,x=0,y=0,drag
 const canvas=$('#canvas')
 function move(){
@@ -340,7 +244,7 @@ function edges(){
  const detail=h&&selected===591?'<p>Estrutura em '+h.day+' · '+fmt(h.parents)+' pais · '+fmt(h.intermediate)+' componentes também são pais · '+(h.cycles?'Ciclo detectado':'até '+h.depth+' ligações sucessivas · sem ciclos')+'</p>':''
  const link=data.links[chosen]
  $('#inspect').innerHTML='<strong>'+ (link?((link.route||'Vínculo')+' · '+titleFor(link.from)+' → '+titleFor(link.to)):selected+' · '+titleFor(selected)+' · '+fmt(data.silver[selected]?.rows)+' linhas · '+(100*(data.silver[selected]?.rows||0)/Math.max(1,Object.values(data.silver).reduce((n,r)=>n+r.rows,0))).toLocaleString('pt-BR',{maximumFractionDigits:3})+'% da Silver')+'</strong>'+detail+
- (link?'<p>'+esc(link.left)+' → '+esc(link.right)+'</p>'+fmt(link.matched)+' de '+fmt(link.total)+' linhas de origem com vínculo'+(link.multiple!=null?' · '+fmt(link.multiple)+' com múltiplas linhas de destino · Documento sem zeros iniciais':'')+(link.candidate?' · Hipótese em validação':''):'')+
+ (link?'<p>'+esc(link.left)+' → '+esc(link.right)+'</p>'+fmt(link.matched)+' de '+fmt(link.total)+' linhas de origem com vínculo'+(link.multiple!=null?' · '+fmt(link.multiple)+' com múltiplas linhas de destino':'')+(link.candidate?' · Hipótese em validação':''):'')+
  '<div class="actions">'+matches.map(l=>'<button data-path="'+data.links.indexOf(l)+'">'+(l.route||'')+' '+l.from+' → '+l.to+(l.from===591?' · '+(l.left==='g1_cod'?'Pai':'Componente'):'')+'</button>').join('')+jump(selected,'silver','Explorar '+selected)+'</div>'
  all('[data-path]').forEach(b=>b.onclick=()=>{const g=$('[data-edge="'+b.dataset.path+'"]');g.onclick();g.focus({preventScroll:true})})
  $('#edges').innerHTML=matches.length?table(['Origem','Destino','Vínculos','Cobertura'],matches.map(l=>[jump(l.from,'silver',(l.candidate?'Hipótese · ':'')+l.from+' · '+l.left),jump(l.to,'silver',l.to+' · '+l.right),fmt(l.matched)+' / '+fmt(l.total),l.total?fmt(+(100*l.matched/l.total).toFixed(3))+'%':'—']),'Vínculos da tabela'):'<p>Sem vínculos publicados nesta camada.</p>'
@@ -363,7 +267,7 @@ function show(){
  if(route==='financeiro')finance()
  if(route==='inicio')home()
  if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
- if(route==='mapa')map()
+ if(route==='mapa'){if(data.silver[id])selected=Number(id);map()}
  if(route==='qualidade')quality()
  window.scrollTo(0,0)
 }
@@ -386,4 +290,4 @@ function finance(){
 }
 
 window.onhashchange=show
-load()
+document.addEventListener('DOMContentLoaded',load)

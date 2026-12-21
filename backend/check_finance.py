@@ -219,7 +219,35 @@ def check_charges():
     print("PMP com encargos", matched, "conciliados de", len(groups), "títulos")
 
 
+def check_publication():
+    from datetime import timedelta
+
+    from pmr import Query, payment_pmr, pmr
+    from publication import publication
+
+    page = publication()
+    query = Query(
+        start=page["start"].strftime("%Y-%m"),
+        end=(page["endExclusive"] - timedelta(days=1)).strftime("%Y-%m"),
+    )
+    for metric, report in (("PMR", pmr), ("PMP", payment_pmr)):
+        summary = report(query)["summary"]
+        item = page["gold"]["metrics"].get(metric)
+        if not item and not summary["movimentos"]:
+            continue
+        if (
+            not item
+            or item["invalid"]
+            or item["movements"] != summary["movimentos"]
+            or item["amount"] != summary["total"]
+            or (item["movements"] and not math.isclose(item["days"], summary["realizado"]))
+        ):
+            raise ValueError(f"{metric} divergente na visão geral")
+    print("Visão geral e painéis financeiros conciliados")
+
+
 if __name__ == "__main__":
+    check_publication()
     check()
     check_pmr()
     check_pmp()

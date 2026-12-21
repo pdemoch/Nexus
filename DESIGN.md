@@ -46,3 +46,9 @@ PMP · 21/12/2026. Perfil financeiro compartilhado. Prazos em dias inteiros nos 
 Validação do dossiê PMP em 21/12/2026 no Edge. Conferidos abertura por teclado, dica de inclusão, título com baixas parciais, retorno ao PMR, consulta vazia em largura estreita com movimento reduzido e falha simulada. Axe sem ocorrências nas cinco verificações. Detector Impeccable sem ocorrências.
 
 21/12/2026 · Dossiês financeiros no Edge. Banco e direção na mesma célula. Conferidos consulta, abertura por teclado, dica, detalhe em linha do PMR e PMP, retorno, vazio em largura estreita com movimento reduzido e erro simulado. Axe sem ocorrências nas seis verificações e detector Impeccable sem achados.
+
+## Visão integrada · 21/12/2026
+
+O fluxo conecta Bronze e Silver aos prazos da Gold. Integridade usa aberturas em linha, rótulos textuais e valores em reais quando mensuráveis. Folha compartilhada design-system.css. Movimentos respeitam redução de movimento. O histórico das execuções fica recolhido por padrão.
+
+Edge em desktop e largura de 390 px. Verificados foco, teclado, seleção do nó pelo caminho da Gold, comparação de cargas, período sem publicação, carregamento e recuperação de erro simulado. Corrigidos contraste funcional do link com sublinhado e recarga após erro com foco no botão. Axe sem violações nas superfícies testadas da visão geral, integridade, extrações e dossiês PMR e PMP. Detector Impeccable sem achados.
