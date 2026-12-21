@@ -227,18 +227,11 @@ function selectNode(id){selected=id;chosen=-1;edges()}
 $('#center').onchange=()=>selectNode(Number($('#center').value))
 new ResizeObserver(()=>{if(canvas.clientWidth)reset()}).observe(canvas)
 function edges(){
- const path=pathsToGold[location.hash.split('/')[1]]
- const ids=path?.ids||[]
- all('[data-node]').forEach(n=>n.classList.toggle('onPath',ids.includes(Number(n.dataset.node))))
- all('[data-source]').forEach(n=>n.setAttribute('aria-pressed',Number(n.dataset.source)===selected))
  $('#center').value=selected
  const related=new Set([selected])
  const matches=data.links.filter((l,i)=>{
    const active=chosen===-1?(l.from===selected||l.to===selected):chosen===i
    const g=$('[data-edge="'+i+'"]')
-   const involved=ids.includes(l.from)&&ids.includes(l.to)
-   g.classList.toggle('onPath',involved)
-   g.classList.toggle('offPath',!!path&&!involved&&!active)
    g.setAttribute('aria-pressed',active)
    if(active){related.add(l.from);related.add(l.to)}
    return active
@@ -246,7 +239,6 @@ function edges(){
  all('[data-node]').forEach(b=>{
    b.setAttribute('aria-pressed',Number(b.dataset.node)===selected)
    b.classList.toggle('related',related.has(Number(b.dataset.node)))
-   b.classList.toggle('offPath',!!path&&!ids.includes(Number(b.dataset.node))&&Number(b.dataset.node)!==selected)
  })
  const h=data.materializations?.[591]?.hierarchy
  const detail=h&&selected===591?'<p>Estrutura em '+h.day+' · '+fmt(h.parents)+' pais · '+fmt(h.intermediate)+' componentes também são pais · '+(h.cycles?'Ciclo detectado':'até '+h.depth+' ligações sucessivas · sem ciclos')+'</p>':''
@@ -275,7 +267,7 @@ function show(){
  if(route==='financeiro')finance()
  if(route==='inicio')home()
  if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
- if(route==='mapa'){if(data.silver[id])selected=Number(id);else if(pathsToGold[id])selected=592;lineage(id);map()}
+ if(route==='mapa'){if(data.silver[id])selected=Number(id);map()}
 
  window.scrollTo(0,0)
 }

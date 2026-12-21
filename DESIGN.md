@@ -63,7 +63,7 @@ PMR · Vencimentos atuais no painel, dossiê e exportação. Removidas as faixas
 
 ## Fluxo até os indicadores · 21/12/2026
 
-A visão geral conecta as fontes da Silver a dois destinos da Gold, com período, publicação e acesso à linhagem. A seleção destaca apenas os destinos relacionados. Relações mostra a composição de cada caminho. No PMR, ligar o gráfico mensal diretamente às regionais. Explicar o percurso do banco até a venda em Conceito e manter a auditoria no dossiê.
+A visão geral alinha os volumes de Bronze, Silver e Gold. As curvas da Silver chegam ao PMR e ao PMP, com período e valores junto aos destinos. O destaque de uma fonte fica na visão geral. Relações abre o mapa completo com seleção de nó ou conexão, sem abas de filtro. No PMR, ligar o gráfico mensal diretamente às regionais. Explicar o percurso do banco até a venda em Conceito e manter a auditoria no dossiê.
 
 Edge em desktop e a 390 px, com teclado e redução de movimento. Verificados visão geral, grafo PMR, valores e aberturas do PMR, passagem ao PMP, dossiê, vazio e erro simulado. Axe sem violações nas superfícies verificadas e detector Impeccable sem achados.
 
@@ -74,3 +74,5 @@ Em 21/12/2026, Edge e axe sem violações nas verificações de Conceito, bancos
 Conceito e Comparativo são aberturas independentes acima dos filtros. Comparativo apresenta os filtros aplicados, a diferença de prazos, os valores por tipo e os critérios das duas versões. Usar a coluna atual como referência oficial. A sequência abaixo dos indicadores é gráfico mensal, regionais e ranking com dossiê em linha.
 
 Em 21/12/2026, o Edge exibiu as duas tabelas e atualizou a busca por documento. Axe sem violações em Conceito, Comparativo, largura de 390 px, bancos, estorno, vazio e erro. Verificados foco, Enter e movimento reduzido. Detector Impeccable sem achados.
+
+Em 21/12/2026, Edge e axe sem violações na visão geral e no mapa em desktop e a 390 px, incluindo carregamento, vazio e erro da Gold na visão geral. Verificados teclado, foco, movimento reduzido, destaque de fontes, seleção de nó e valor do PMR ao abrir o painel. Detector Impeccable sem achados.
