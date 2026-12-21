@@ -63,6 +63,8 @@ PMR · Vencimentos atuais no painel, dossiê e exportação. Removidas as faixas
 
 ## Fluxo até os indicadores · 21/12/2026
 
-A visão geral conecta as fontes da Silver a dois destinos da Gold, com período, publicação e acesso à linhagem. A seleção destaca apenas os destinos relacionados. Relações mostra a composição de cada caminho. No PMR, apresentar a distribuição do dinheiro recebido por prazo e por vencimento, com detalhes em linha e contribuição regional expansível.
+A visão geral conecta as fontes da Silver a dois destinos da Gold, com período, publicação e acesso à linhagem. A seleção destaca apenas os destinos relacionados. Relações mostra a composição de cada caminho. No PMR, ligar o gráfico mensal diretamente às regionais. Explicar o percurso do banco até a venda em Conceito e manter a auditoria no dossiê.
 
 Edge em desktop e a 390 px, com teclado e redução de movimento. Verificados visão geral, grafo PMR, valores e aberturas do PMR, passagem ao PMP, dossiê, vazio e erro simulado. Axe sem violações nas superfícies verificadas e detector Impeccable sem achados.
+
+Em 21/12/2026, Edge e axe sem violações nas verificações de Conceito, bancos, estorno, tela estreita, carregamento, vazio e erro. Verificados teclado, foco, movimento reduzido e abertura do título. Detector Impeccable sem achados.

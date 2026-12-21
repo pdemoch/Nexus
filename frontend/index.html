@@ -30,14 +30,18 @@
 <details id="pmrConcept">
 <summary>Conceito</summary>
 <div>
-<h2>Quanto tempo levamos para receber?</h2>
-<p>As transferências entre unidades da Linea ficam fora do indicador.</p>
-<p>O prazo médio de recebimento (PMR) mede quantos dias corridos cada real recebido levou para entrar em caixa, a partir da emissão do título. Um PMR menor indica que o dinheiro das vendas recebidas no período chegou mais cedo, em média.</p>
-<p class="formula">PMR = soma de (valor recebido × dias até a baixa) ÷ total recebido</p>
-<h3>O que determina o resultado</h3>
-<p>O mês é o da entrada do dinheiro. A partir da baixa, buscamos o título a receber e a nota fiscal de saída, mesmo que tenham sido emitidos em outro mês ou ano. Cada recebimento parcial tem seu próprio valor e prazo. Os itens da nota não multiplicam o recebimento.</p>
-<p>Consideramos baixas positivas VL ou BL com banco informado, direção de recebimento (R), título a receber e nota normal de saída identificados. Todos os itens devem ser produtos acabados (PA) ou mercadorias para revenda (ME), conforme o cadastro de produtos. Notas com outros tipos ou itens sem cadastro ficam fora por inteiro, sem rateio. Usamos a data e o valor registrados na baixa. Descontos, compensações, juros e multas isolados ficam fora da média. Descontos já refletidos na baixa não são deduzidos novamente.</p>
-<p>Cada entrada bancária conta pelo valor recebido, mesmo quando o pagamento é parcial. Um estorno identificado anula apenas o lançamento correspondente. Um estorno de compensação não anula o recebimento bancário. Estornos sem vínculo seguro, carteira descontada e baixas anteriores à emissão ficam em revisão. O dossiê explica cada grupo. Um cliente sem recebimento elegível não aparece no ranking. O PMR, sozinho, não mede inadimplência.</p>
+<h2>Quanto tempo cada real das vendas levou para entrar no banco?</h2>
+<p>O PMR mede a média de dias corridos entre a emissão do título e o recebimento. Cada real recebido tem o mesmo peso. O mês da entrada no banco determina em qual período o valor aparece, mesmo que a venda seja anterior.</p>
+<p class="formula">PMR = soma de (valor recebido × dias desde a emissão do título) ÷ total recebido</p>
+<h3>1. Começamos pelo banco</h3>
+<p>Usamos a data e o valor registrados no Protheus. Procuramos entradas positivas com banco informado e direção de recebimento (R), em baixas de título (VL) ou em lote (BL). O banco também pode aparecer em registros de ajuste vinculados à mesma baixa. Por isso, o código do banco sozinho não comprova uma segunda entrada.</p>
+<h3>2. Voltamos à venda</h3>
+<p>Seguimos a entrada até o título a receber e a nota fiscal normal de saída. Todos os itens precisam constar no cadastro como produto acabado (PA) ou mercadoria para revenda (ME). Notas com outros tipos ou itens sem cadastro ficam fora por inteiro. Transferências entre unidades da Linea também ficam fora.</p>
+<h3>3. Contamos cada recebimento uma vez</h3>
+<p>Cada pagamento parcial conta pelo valor e pela data em que entrou. Se um cliente paga R$ 800 após 20 dias e compensa os R$ 200 restantes, apenas os R$ 800 pesam na média, com prazo de 20 dias. A compensação explica a quitação no dossiê.</p>
+<p>Descontos, juros e multas lançados separadamente não acrescentam peso. Usamos o valor registrado na baixa sem descontar ou somar esses ajustes de novo. Um estorno identificado anula apenas o lançamento correspondente. Estornos sem vínculo seguro, carteira descontada e baixas anteriores à emissão ficam em revisão.</p>
+<h3>Como conferir um valor</h3>
+<p>Abra o cliente no ranking e consulte <strong>Baixas por banco</strong>. Compare o valor bruto com o que entrou no PMR. Na tabela do dossiê, passe o mouse ou coloque o foco em <strong>Entra</strong> ou <strong>Fora</strong> para entender cada decisão. Abra o tipo de baixa para chegar ao título, à nota e aos itens.</p>
 <h3>Como ler o gráfico</h3>
 <p>As barras mostram o dinheiro recebido. A linha do PMR mostra o tempo até a entrada em caixa. As outras linhas mostram os dias da emissão até o vencimento cadastrado (E1_VENCTO) e até o vencimento real (E1_VENCREA), ponderados pelos mesmos recebimentos. Ambas as datas podem mudar. A diferença entre elas não comprova prorrogação nem atraso em relação ao acordo inicial.</p>
 <p>O total do período pondera todos os recebimentos pelos respectivos valores. Meses com maior volume têm mais influência. Use a legenda para ocultar ou exibir uma série sem alterar o cálculo. Os filtros de cliente e regional delimitam a análise. Uma lacuna indica ausência de dados para aquele prazo.</p>

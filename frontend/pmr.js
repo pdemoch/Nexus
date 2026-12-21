@@ -282,7 +282,7 @@ async function render(){
    '<div><span>'+listCols.total+' no '+metric+'</span><strong>'+money(s.total)+'</strong></div></div>'+
    (pay?bankPanel(r.banks,metric):'')+
 
-   (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+(pay?"":receiptAnalysis(r))+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+(pay?"":impact(r.regions))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
+   (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+(pay?"":impact(r.regions))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
    '<div class="line"><h2>'+(pay?'Fornecedores':'Ranking por razão social')+'</h2>'+(pay?'<p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p>':'')+'</div>'+
    (r.items.length?grid(r.items):'<p role="status">Sem '+labelsUI.events+' no período para esta consulta.</p>')+
    '<div class="line"><button id="pPrev">← Anterior</button><span>Página '+(index+1)+'</span><button id="pNext">Próxima →</button></div>'

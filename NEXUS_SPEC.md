@@ -191,7 +191,7 @@ Considerar as entradas bancárias elegíveis de vendas de produtos. Na SF2 exigi
 
 Visão geral mostra os resultados oficiais dos seis meses fechados em Brasília e a data da publicação. GET /api/engineering/outcomes consulta a Gold. Ao selecionar um fluxo, destacar os destinos que dependem da fonte. Relações permite escolher o caminho do PMR ou do PMP, explorar cada fonte e abrir o painel financeiro.
 
-PMR apresenta as faixas pelo percentual do valor recebido e pela diferença entre movimento e vencimento real disponível, separando ausências. A contribuição de cada regional em dias é o seu PMR multiplicado pela participação no total da seleção. Validar os somatórios sem arredondamentos em check_finance.py. A apresentação arredonda os dias.
+O PMR explica a conferência a partir do banco em Conceito. Manter as regras de cálculo e o dossiê por cliente. O painel omite os blocos de distribuição por prazo e por pontualidade. A contribuição de cada regional em dias é o seu PMR multiplicado pela participação no total da seleção. Validar os somatórios sem arredondamentos em check_finance.py. A apresentação arredonda os dias.
 
 Os campos E1_VENCTO e E1_VENCREA podem ser alterados. Mostrar vencimento cadastrado e vencimento real como referências atuais. Não inferir prazo contratado original ou prorrogação. A pontualidade usa apenas a comparação com o vencimento real disponível na consulta. Para reconstruir o acordo original, é necessário um histórico de alterações ou outra fonte que registre o vencimento inicial.
 

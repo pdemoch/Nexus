@@ -42,7 +42,7 @@
 .flowHeads h2{margin:0;color:#ffbf94;font:600 18px var(--title)}
 .flowHeads>div:nth-child(2) h2{color:var(--signal)}
 .flowHeads>div:last-child h2{color:#e1cbff}
-.flowHeads p,.publicationLine,.origin,.receiptAnalysis p,.impact p{font-size:14px;color:var(--quiet)}
+.flowHeads p,.publicationLine,.origin,.impact p{font-size:14px;color:var(--quiet)}
 .flowHeads p{margin:2px 0}
 .flowHeads strong,.destination strong{display:block;font:650 clamp(25px,3.15vw,64px)/1.2 var(--title);letter-spacing:-.05em}
 #goldPeriod{font-size:clamp(16px,1.6vw,30px);letter-spacing:-.03em;margin:6px 0}
@@ -75,23 +75,14 @@
 #scene .onPath .strand{stroke:#9e92ff;stroke-opacity:1;stroke-width:2.5}
 #scene .onPath .signal{fill:#d8ceff}
 #scene .node.onPath{outline:2px solid #ac9cff;outline-offset:5px}
-.receiptAnalysis{display:grid;grid-template-columns:1fr 1fr;gap:28px}
-.bucket{border-bottom:1px solid var(--line);padding:0;margin:0}
-.bucket summary{display:grid;grid-template-columns:minmax(112px,auto) 1fr 72px;align-items:center;gap:10px;color:var(--ink);font-size:15px;cursor:pointer;padding:10px 0}
-.bucket summary span:before{content:'+';margin-right:8px;color:var(--signal)}
-.bucket[open] summary span:before{content:'−'}
-.bucket b{text-align:right}
-.bucket i,.bucket u{height:7px;border-radius:12px;background:#203b4b}
-.bucket u{display:block;background:linear-gradient(90deg,#468aa8,var(--signal))}
-.receiptAnalysis article+article u{background:linear-gradient(90deg,#6957ad,#c3b2ff)}
-.bucket p{margin:0 0 12px 16px}
+
+
 .impact summary{padding:12px 0}
-@media(max-width:1150px){.flowHeads{grid-template-columns:37% 32% 31%}.flowScene{grid-template-columns:37% 32% 31%}.receiptAnalysis{grid-template-columns:1fr}.river .flowScene svg{height:320px}}
-@media(max-width:770px){.flowHeads{grid-template-columns:1fr 1fr;gap:12px}.flowHeads div:last-child{grid-column:1/-1}.flowScene{display:block}.river .flowScene svg{height:180px}#outputs{grid-template-rows:auto;grid-template-columns:1fr 1fr}.destination{padding:10px 4px}.destination:before{display:none}.destination b,.destination span{font-size:13px}.flowHeads strong{font-size:6vw}#goldTime{margin:0}.bucket summary{grid-template-columns:auto 1fr auto;gap:4px}.receiptAnalysis{display:block}.paths button{white-space:normal}}
+@media(max-width:1150px){.flowHeads{grid-template-columns:37% 32% 31%}.flowScene{grid-template-columns:37% 32% 31%}.river .flowScene svg{height:320px}}
+@media(max-width:770px){.flowHeads{grid-template-columns:1fr 1fr;gap:12px}.flowHeads div:last-child{grid-column:1/-1}.flowScene{display:block}.river .flowScene svg{height:180px}#outputs{grid-template-rows:auto;grid-template-columns:1fr 1fr}.destination{padding:10px 4px}.destination:before{display:none}.destination b,.destination span{font-size:13px}.flowHeads strong{font-size:6vw}#goldTime{margin:0}.paths button{white-space:normal}}
 
 .flowScene [data-destination]{pointer-events:none}
 .flowScene .branch{stroke-width:2.5;opacity:.55}
 #scene g.offPath{opacity:.15}
 #scene .node.offPath{background:#142a40;box-shadow:none}
 #scene g.offPath:hover,#scene g.offPath:focus{opacity:1}
-.bucket[open] p{margin-bottom:12px}
