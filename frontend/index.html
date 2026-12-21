@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="pmr.css"><script src="studio.js" defer></script><script defer src="engineering/overview.js"></script><script defer src="finance/charts.js"></script><script defer src="finance/title.js"></script><script defer src="pmr.js"></script><link rel="stylesheet" href="design-system.css"><script defer src="finance/banks.js"></script></head>
+<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="pmr.css"><script src="studio.js" defer></script><script defer src="engineering/overview.js"></script><script defer src="finance/charts.js"></script><script defer src="finance/title.js"></script><script defer src="pmr.js"></script><link rel="stylesheet" href="design-system.css"><script defer src="finance/banks.js"></script><script defer src="engineering/outcomes.js"></script><script defer src="finance/analysis.js"></script></head>
 <body>
 <main><header><div><h1>Visão geral</h1></div><div class="actions"><span id="stamp"></span><button id="reload">↻ Atualizar</button></div></header>
 <div id="notice" role="status">Consultando as camadas…</div>
@@ -21,8 +21,8 @@
 <div id="records"></div><div class="line"><span id="count" role="status"></span><div class="actions"><button id="prev">← Anterior</button><button id="next">Próxima →</button></div></div>
 </section>
 <section id="mapa" hidden aria-label="Relações">
-<div class="line"><h2>Vínculos da Silver</h2><select aria-label="Selecionar tabela" id="center"></select><div class="actions"><button id="minus" aria-label="Diminuir zoom">−</button><button id="reset">100%</button><button id="plus" aria-label="Aumentar zoom">+</button></div></div>
-<p>Quanto maior o halo, mais linhas na Silver. Selecione um nó para ver o total e a participação. Arraste o mapa ou use as setas com o mapa em foco.</p>
+<div class="line"><h2>Da Silver à Gold</h2><select aria-label="Selecionar tabela" id="center"></select><div class="actions"><button id="minus" aria-label="Diminuir zoom">−</button><button id="reset">100%</button><button id="plus" aria-label="Aumentar zoom">+</button></div></div>
+<div id="lineage"></div><p>Quanto maior o halo, mais linhas na Silver. Selecione um nó para ver o total e a participação. Arraste o mapa ou use as setas com o mapa em foco.</p>
 <div id="canvas" tabindex="0" role="region" aria-label="Mapa navegável"><div id="scene"></div></div><div id="inspect" aria-live="polite"></div><div id="edges"></div></section>
 
 <section id="financeiro" hidden aria-label="Painel financeiro">
@@ -36,7 +36,7 @@
 <p class="formula">PMR = soma de (valor recebido × dias até a baixa) ÷ total recebido</p>
 <h3>O que determina o resultado</h3>
 <p>O mês é o da entrada do dinheiro. A partir da baixa, buscamos o título a receber e a nota fiscal de saída, mesmo que tenham sido emitidos em outro mês ou ano. Cada recebimento parcial tem seu próprio valor e prazo. Os itens da nota não multiplicam o recebimento.</p>
-<p>Consideramos baixas positivas VL ou BL com banco informado, direção de recebimento (R), título a receber e nota de saída identificados. Usamos a data e o valor registrados na baixa. Descontos, compensações, juros e multas isolados ficam fora da média. Descontos já refletidos na baixa não são deduzidos novamente.</p>
+<p>Consideramos baixas positivas VL ou BL com banco informado, direção de recebimento (R), título a receber e nota normal de saída identificados. Todos os itens devem ser produtos acabados (PA) ou mercadorias para revenda (ME), conforme o cadastro de produtos. Notas com outros tipos ou itens sem cadastro ficam fora por inteiro, sem rateio. Usamos a data e o valor registrados na baixa. Descontos, compensações, juros e multas isolados ficam fora da média. Descontos já refletidos na baixa não são deduzidos novamente.</p>
 <p>Cada entrada bancária conta pelo valor recebido, mesmo quando o pagamento é parcial. Um estorno identificado anula apenas o lançamento correspondente. Um estorno de compensação não anula o recebimento bancário. Estornos sem vínculo seguro, carteira descontada e baixas anteriores à emissão ficam em revisão. O dossiê explica cada grupo. Um cliente sem recebimento elegível não aparece no ranking. O PMR, sozinho, não mede inadimplência.</p>
 <h3>Como ler o gráfico</h3>
 <p>As barras mostram o dinheiro recebido. A linha do PMR mostra o tempo até a entrada em caixa. As outras linhas mostram os dias da emissão até o vencimento cadastrado (E1_VENCTO) e até o vencimento real (E1_VENCREA), ponderados pelos mesmos recebimentos. Ambas as datas podem mudar. A diferença entre elas não comprova prorrogação nem atraso em relação ao acordo inicial.</p>

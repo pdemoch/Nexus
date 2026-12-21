@@ -19,7 +19,8 @@ def check():
                     select 1 from unnest(string_split(coalesce(g.produtos,''),'|')) t(tp)
                     where t.tp not in {OPERATIONAL_TYPES}
                 )))
-                or (rota='PMR' and dias is distinct from dia-titulo)
+                or (rota='PMR' and (dias is distinct from dia-titulo or nota_normal is not true
+                    or itens_comerciais is not true or produtos is null or produtos not in ('PA','ME','ME|PA')))
                 or revisar or estornado_por is not null
                 or chave in (select chave from g where tipo in ('E2','ES','V2')
                     and chave is not null and estorna is null))
@@ -229,15 +230,30 @@ def check_bank_totals():
 
     end = now().date().replace(day=1)
     start = end.replace(year=end.year-int(end.month<=6),month=(end.month+5)%12+1)
+    from publication import outcomes
+
+    published = outcomes()["metrics"]
     for report in (pmr, payment_pmr):
         query = Query(start=start.strftime("%Y-%m"), end=(end-timedelta(days=1)).strftime("%Y-%m"))
         result = report(query)
+        key = "PMR" if report is pmr else "PMP"
+        metrics = published.get(key, {})
+        if (metrics.get("movimentos", 0) != result["summary"]["movimentos"]
+            or metrics.get("total") != result["summary"]["total"]
+            or (metrics and not math.isclose(metrics["prazo"], result["summary"]["realizado"]))):
+            raise ValueError("Visão geral divergente")
         for filtered in (False, True):
             if filtered:
                 if not result["region_options"]:
                     break
                 query.filters = {"regional": result["region_options"][:1]}
                 result = report(query)
+            if report is pmr and result["summary"]["movimentos"]:
+                for label in ("prazo", "pontualidade"):
+                    if sum(r["total"] for r in result["distribution"] if r[label] is not None) != result["summary"]["total"]:
+                        raise ValueError("Distribuição divergente")
+                if not math.isclose(sum(r["contribution"] for r in result["regions"]), result["summary"]["realizado"]):
+                    raise ValueError("Participação regional divergente")
             groups = result["banks"]["banks"]
             if result["banks"]["scoped"] != filtered or any(
                 not r["code"] or sum(item["excluded"] for item in r["reasons"]) != r["excluded"] or r["included"] + r["excluded"] != r["gross"] for r in groups

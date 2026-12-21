@@ -95,10 +95,12 @@ def build():
         db.execute("""
         create temp table tipos_nf as
           select 'PMR' as destino, f2_filial, f2_serie, f2_doc, f2_cliente, f2_loja, f2_emissao,
+          bool_and(coalesce(f2_tipo='N',false)) normal,
+          bool_and(coalesce(p.Tipo in ('PA','ME'),false)) comercial,
           string_agg(distinct coalesce(nullif(p.Tipo,''),'Sem cadastro'),'|' order by coalesce(nullif(p.Tipo,''),'Sem cadastro')) produtos
           from s595 left join cad.produtos p on d2_cod=p.Codigo group by all
           union all
-          select 'PMP',f1_filial,f1_serie,f1_doc,f1_fornece,f1_loja,f1_emissao,
+          select 'PMP',f1_filial,f1_serie,f1_doc,f1_fornece,f1_loja,f1_emissao,null,null,
           string_agg(distinct d1_tp,'|' order by d1_tp) from s589 group by all
         """)
         link_reversals(db)
@@ -108,13 +110,15 @@ def build():
             select distinct chave from base b left join reversal_pairs p on b.rid=p.reversal_id
             where b.tipo in ('ES','E2','V2') and chave is not null and p.reversal_id is null
           )
-          select b.*,t.produtos,orig.reversal_id estornado_por,rev.original_id estorna,
+          select b.*,t.produtos,t.normal nota_normal,t.comercial itens_comerciais,orig.reversal_id estornado_por,rev.original_id estorna,
             rev.original_type tipo_estornado,risco.chave is not null revisar,dia-(case when b.rota='PMR' then titulo else emissao end) dias,
             case when orig.reversal_id is not null then 'Lançamento estornado'
                  when rev.original_id is not null then 'Estorno de '||rev.original_type
                  when tratamento not in ('Candidato PMR','Candidato PMP') then tratamento
                  when risco.chave is not null then 'Revisar estorno ou carteira descontada'
                  when emissao is null or dias is null or dias<0 then 'Revisar emissão'
+                 when b.rota='PMR' and t.normal is not true then 'Nota de saída sem tipo normal confirmado'
+                 when b.rota='PMR' and t.comercial is not true then 'Nota com itens fora de PA e ME ou sem cadastro'
                  else 'Incluído' end situacao
           from base b left join risco on b.chave=risco.chave
           left join reversal_pairs orig on b.rid=orig.original_id
@@ -128,6 +132,7 @@ def build():
             f"""select count(*),sum(valor),count(distinct rid),
           countif(situacao='Incluído' and (codigo='{INTERNAL_CODE}' or tipo not in ('VL','BL') or motivo='CMP'
           or nullif(trim(banco),'') is null or recpag is distinct from if(rota='PMR','R','P')
+          or (rota='PMR' and (nota_normal is not true or itens_comerciais is not true))
           or revisar or estornado_por is not null or dias is null or dias<0 or valor<=0 or rota is null))
           from read_parquet(?)""",
             [str(tmp)],

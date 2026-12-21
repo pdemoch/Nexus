@@ -1,11 +1,14 @@
 """Read-only pipeline summary for the desktop. Never starts an extraction."""
 
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import duckdb
+from catalog import now
 from db import tx
 from fastapi import APIRouter
+from finance_api import rows
 from finance_gold import DEST, inputs
 
 router = APIRouter(prefix="/api/engineering")
@@ -49,4 +52,27 @@ def publication():
         }
     except OSError:
         pass
+    return result
+
+
+@router.get("/outcomes")
+def outcomes():
+    """Only aggregate published movements. Keep the overview independent of page filters."""
+    end = now().date().replace(day=1)
+    start = end.replace(year=end.year-int(end.month<=6),month=(end.month+5)%12+1)
+    result = {"start":start,"end":end-timedelta(days=1),"metrics":{}}
+    if not DEST.exists():
+        return result
+    version = DEST.stat().st_mtime_ns
+    with duckdb.connect(config={"threads":1,"memory_limit":"220MB"}) as db:
+        db.read_parquet(str(DEST)).create_view("mov")
+        metrics = rows(db, """
+          select rota, count(*) movimentos, sum(valor) total,
+                 sum(valor*dias)/nullif(sum(valor),0) prazo
+          from mov where dia>=? and dia<? and situacao='Incluído' group by rota
+        """,[start,end])
+        result["metrics"] = {row["rota"]:row for row in metrics}
+        result["rows"] = db.sql("select count(*) from mov").fetchone()[0]
+    result["published"] = datetime.fromtimestamp(version/1e9,timezone.utc)
+    result["pending"] = any(p.stat().st_mtime_ns>version for p in inputs())
     return result

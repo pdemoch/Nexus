@@ -60,3 +60,9 @@ Removidas a página Integridade e a Gold da visão geral. Nos painéis financeir
 PMR · Ajustes e estornos em linha no dossiê do cliente. Validados no Edge teclado, abertura bancária, par CP e ES, tela estreita, redução de movimento, vazio e erro. Axe sem ocorrências nessas verificações e detector Impeccable sem achados.
 
 PMR · Vencimentos atuais no painel, dossiê e exportação. Removidas as faixas de desempenho sem meta aprovada. Validados no Edge rótulos, teclado, foco, redução de movimento, largura de 390 px, consulta, vazio, erro e dossiê. Axe e detector Impeccable sem ocorrências nos testes realizados.
+
+## Fluxo até os indicadores · 21/12/2026
+
+A visão geral conecta as fontes da Silver a dois destinos da Gold, com período, publicação e acesso à linhagem. A seleção destaca apenas os destinos relacionados. Relações mostra a composição de cada caminho. No PMR, apresentar a distribuição do dinheiro recebido por prazo e por vencimento, com detalhes em linha e contribuição regional expansível.
+
+Edge em desktop e a 390 px, com teclado e redução de movimento. Verificados visão geral, grafo PMR, valores e aberturas do PMR, passagem ao PMP, dossiê, vazio e erro simulado. Axe sem violações nas superfícies verificadas e detector Impeccable sem achados.

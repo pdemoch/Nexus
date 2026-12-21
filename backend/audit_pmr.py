@@ -197,7 +197,7 @@ def report(d, path, start, end):
                 ),
                 (
                     "Escopo de produtos",
-                    "Triagem de baixas incluídas fora do conjunto de notas normais exclusivamente PA e ME. Verificar os itens e a TES. Esta aba não exclui valores do indicador.",
+                    "Baixas de notas não confirmadas como normais ou com itens fora de PA e ME. Verificar os itens e a TES. Notas mistas sem rateio.",
                 ),
                 (
                     "Prazos",
@@ -257,7 +257,7 @@ def report(d, path, start, end):
                    when missing>0 or n is null then 'Verificar cadastro'
                    else 'Verificar tipos de produto' end as decisao
             from cases left join profile using(filial,serie,nf,codigo,loja,emissao)
-            where ok and (natureza is distinct from 'N' or missing>0 or n is null or
+            where (ok or situacao like 'Nota %') and (natureza is distinct from 'N' or missing>0 or n is null or
                      coalesce(produtos,'') not in ('PA','ME','ME|PA'))
             order by valor desc""",
         )

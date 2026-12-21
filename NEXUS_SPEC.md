@@ -169,7 +169,7 @@ Na meta 630, manter ZMT_CNPJ como texto e preservar todas as linhas. O CNPJ é d
 
 ## Publicação e baixas por banco
 
-A visão geral mostra Bronze e Silver. Retirar a página Integridade e manter as verificações internas. A rota antiga retorna à visão geral. Extrações preserva o horário da Gold e compara seis execuções, incluindo a atual. GET /api/engineering/publication consulta metadados e histórico sem recalcular prazos.
+A visão geral conecta Bronze e Silver à Gold financeira publicada. Retirar a página Integridade e manter as verificações internas. A rota antiga retorna à visão geral. Extrações preserva o horário da Gold e compara seis execuções, incluindo a atual. GET /api/engineering/publication consulta metadados e histórico sem recalcular prazos.
 
 Em PMR e PMP, a abertura Baixas por banco compara as baixas positivas VL e BL do período com banco preenchido e direção R ou P, respectivamente. O bruto inclui movimentos sujeitos à revisão por estorno. Não interpretar como saldo líquido ou total de todas as operações bancárias. Sem filtros, partir do livro completo, inclusive títulos sem vínculo e transferências internas. Com filtros, restringir ao recorte de títulos identificáveis disponível no painel. Conservar zeros à esquerda dos códigos bancários.
 
@@ -187,7 +187,11 @@ Separar o prazo realizado (emissão SE1 até entrada SE5) das duas referências 
 
 ## PMR · definições comerciais confirmadas
 
-O objetivo é medir entradas bancárias efetivas de vendas de produtos. A classificação comercial dos itens deve ser validada com o financeiro. O tipo do item sozinho não prova venda. A aba Escopo de produtos da auditoria identifica exceções em relação a notas normais de itens PA e ME, sem alterar a Gold. Não ratear baixas mistas sem vínculo confiável.
+Considerar as entradas bancárias elegíveis de vendas de produtos. Na SF2 exigir tipo N em toda a nota. Em todos os itens da SD2, buscar o código no cadastro oficial 152 e exigir PA ou ME. Aceitar a combinação PA e ME. Notas com qualquer outro tipo, item sem cadastro ou natureza não confirmada permanecem fora por inteiro. Não ratear. Preservar os motivos na Gold, no dossiê e na auditoria. Calcular o peso uma vez por movimento, sem replicá-lo pelos itens. Manter o PMP independente dessa classificação.
+
+Visão geral mostra os resultados oficiais dos seis meses fechados em Brasília e a data da publicação. GET /api/engineering/outcomes consulta a Gold. Ao selecionar um fluxo, destacar os destinos que dependem da fonte. Relações permite escolher o caminho do PMR ou do PMP, explorar cada fonte e abrir o painel financeiro.
+
+PMR apresenta as faixas pelo percentual do valor recebido e pela diferença entre movimento e vencimento real disponível, separando ausências. A contribuição de cada regional em dias é o seu PMR multiplicado pela participação no total da seleção. Validar os somatórios sem arredondamentos em check_finance.py. A apresentação arredonda os dias.
 
 Os campos E1_VENCTO e E1_VENCREA podem ser alterados. Mostrar vencimento cadastrado e vencimento real como referências atuais. Não inferir prazo contratado original ou prorrogação. A pontualidade usa apenas a comparação com o vencimento real disponível na consulta. Para reconstruir o acordo original, é necessário um histórico de alterações ou outra fonte que registre o vencimento inicial.
 

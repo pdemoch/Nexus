@@ -172,7 +172,7 @@ function explanation(g){
   const mixed=g.decisoes.includes('Mista')?' A nota contém itens de naturezas diferentes. Sem atribuição direta, a parte operacional não pode ser calculada com segurança.':''
   return reason(g)+'. Estes lançamentos ficam fora do PMP.'+mixed+pending
  }
- if(g.included)return 'O dinheiro entrou na empresa. A baixa tem valor positivo, título e nota fiscal identificados. O valor recebido pondera os dias entre a emissão do título e a baixa.'
+ if(g.included)return 'Entrada bancária positiva vinculada ao título e a uma nota normal composta apenas por PA ou ME. O valor recebido pondera os dias entre a emissão do título e a baixa.'
  let text
  if(g.tipo==='ES')text='O estorno desfaz o lançamento correspondente. Se for uma compensação, o recebimento bancário permanece válido. Sem correspondência segura, o título fica em revisão.'
  else if(g.tipo==='E2')text='Carteira descontada em revisão. Este movimento não comprova uma nova entrada bancária.'
@@ -250,6 +250,7 @@ async function detail(key,body,client){
   if(!body.isConnected)return
   const r=h[0]
   const {paid:vl,compensation:cp,discount:dc,included,balance}=totals
+  const scope=!pay&&r.nf?(r.nota_normal&&r.itens_comerciais?'Nota normal · todos os itens são PA ou ME.':!r.nota_normal?'Fora do PMR · nota normal de saída não confirmada.':'Fora do PMR · há itens sem cadastro ou fora de PA e ME. A nota não é rateada.'):''
   const breakdown=pay?paymentSummary(r,reconciliation,included,params):'<h3>Histórico completo do título</h3><p>Recebimentos bancários sem estorno identificado '+money(vl)+' · Compensações vigentes CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
    (!r.nf?'<p>Sem nota fiscal de '+labelsUI.invoice+' vinculada. Este título não entra no '+metric+'.</p>':r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Há lançamentos que ainda precisam de conferência.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
    (h.some(x=>x.estorna!=null)?'<p>Os pares de estorno estão identificados na tabela. Cada par fica fora dos totais. Os outros recebimentos são avaliados separadamente.</p>':'')+
@@ -257,7 +258,7 @@ async function detail(key,body,client){
    '<h3>'+money(included)+' '+labelsUI.verb+'s no período · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
   body.innerHTML='<h3>'+esc(r.nome)+' · '+esc(r.cnpj)+'</h3><p>'+labelsUI.party+' '+esc(r.codigo)+' / '+esc(r.loja)+' · Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</p>'+
   '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · '+(pay?'Contratual':'Vencimento cadastrado')+' '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
-  breakdown+
+  (scope?'<p>'+scope+'</p>':'')+breakdown+
   table(['Data','Seq.','Direção e banco','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),bankMovement(x),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.estornado_por!=null?'Estornado · sem peso':x.estorna!=null?'Estorno de '+x.tipo_estornado+' · sem peso':x.peso!=null?labelsUI.amount:pay&&['JR','MT'].includes(x.tipo)&&x.situacao!=='Fora do período'?'Encargo · sem peso adicional':x.situacao)]),'Movimentos do título')+
   (r.nf?'<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
   (products.length?table(['Item','Código','Descrição · 152',pay?'Tipo SD1':'Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto)+(pay?(x.operacional?' · Operacional':' · Fora do escopo'):''),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>'):'')
@@ -281,7 +282,7 @@ async function render(){
    '<div><span>'+listCols.total+' no '+metric+'</span><strong>'+money(s.total)+'</strong></div></div>'+
    (pay?bankPanel(r.banks,metric):'')+
 
-   (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
+   (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+(pay?"":receiptAnalysis(r))+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+(pay?"":impact(r.regions))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
    '<div class="line"><h2>'+(pay?'Fornecedores':'Ranking por razão social')+'</h2>'+(pay?'<p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p>':'')+'</div>'+
    (r.items.length?grid(r.items):'<p role="status">Sem '+labelsUI.events+' no período para esta consulta.</p>')+
    '<div class="line"><button id="pPrev">← Anterior</button><span>Página '+(index+1)+'</span><button id="pNext">Próxima →</button></div>'
@@ -315,7 +316,9 @@ let pay=false,metric='PMR',labelsUI=profiles.PMR
 const dimension=v=>pay?v.split('|').map(code=>describe('produtos',code)).join(' + '):v
 const byRoute=new Map()
 window.renderFinance=kind=>{
- if(kind!==metric||!params){
+ const resetPeriod=window.openSixMonths===kind
+ window.openSixMonths=null
+ if(kind!==metric||!params||resetPeriod){
   clearTimeout(lookupTimer)
   if(params)byRoute.set(metric,{params,index,order,descending})
   metric=kind;pay=kind==='PMP';labelsUI=profiles[kind]
@@ -337,7 +340,7 @@ window.renderFinance=kind=>{
   regional.querySelector('legend').textContent=pay?'Tipos na nota':'Regionais'
   regional.open=false
   $('#pmrRegions').replaceChildren()
-  const state=byRoute.get(kind)
+  const state=resetPeriod?null:byRoute.get(kind)
   if(!state){params=null;defaults();apply();return}
   ;({params,index,order,descending}=state)
   $('#pmrFrom').value=params.start

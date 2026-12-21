@@ -145,6 +145,8 @@ def export(db, pay):
                 PARTY,
                 "cliente as fornecedor,cnpj,codigo,loja,",
             )
+        else:
+            columns += ",banco,recpag,nota_normal,itens_comerciais"
         cur = db.execute(columns + " from base order by dia,rid")
         write_book(
             path,
@@ -393,6 +395,25 @@ def _pmr(p: Query, pay):
                 f"select {expr} grupo,{STATS} from base where peso is not null group by 1 order by 1",
                 [],
             )
+        if not pay:
+            groups["distribution"] = rows(
+                db,
+                """
+                with ranges as (
+                    select peso, case when dias=0 then 0 when dias<=15 then 1
+                        when dias<=30 then 2 when dias<=45 then 3 when dias<=60 then 4
+                        when dias<=90 then 5 else 6 end prazo,
+                        case when vencimento is null then 3 when dia<vencimento then 0
+                        when dia=vencimento then 1 else 2 end pontualidade
+                    from base
+                )
+                select prazo,pontualidade,count(*) movimentos,sum(peso) total
+                from ranges group by grouping sets ((prazo),(pontualidade))
+                """, [],
+            )
+            for region in groups["regions"]:
+                region["share"] = float(region["total"] / summary["total"])
+                region["contribution"] = region["realizado"] * region["share"]
         reasons = rows(
             db, "select situacao,count(*) n from base group by 1 order by 2 desc", []
         )
@@ -549,7 +570,7 @@ def _title(p: Title, pay):
         prepare_base(db, q, p.key, audit=True, pay=pay)
         history = rows(
             db,
-            """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,banco,recpag,estornado_por,estorna,tipo_estornado,
+            """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,banco,recpag,estornado_por,estorna,tipo_estornado,nota_normal,itens_comerciais,
         case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
         else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
         emissao,titulo,vencimento,contratado,coalesce(applied_days,dias) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,

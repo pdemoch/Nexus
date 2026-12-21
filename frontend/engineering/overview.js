@@ -10,20 +10,30 @@ function home(){
    const t=i/Math.max(1,sources.length-1)
    const width=1+19*Math.sqrt((r.n||0)/Math.max(1,bronze))
    const y=36+t*228
-   const d='M 12 '+y+' C 215 '+y+' 244 '+(422-430*t)+' 504 '+(156+38*Math.sin(6*t))+' S 814 '+(20+t*220)+' 988 '+y
+   const d='M12 '+y+' C165 '+y+' 175 '+(355-414*t)+' 318 '+(151+26*Math.sin(t*6))+' S452 '+(295-y)+' 520 '+(32+t*231)
    const ready=!!data.silver[r.id]
-   return '<g data-stream="'+r.id+'" style="--speed:'+(4+i*.28)+'s;--lag:-'+i*.78+'s"><path class="ribbon" d="'+d+'" stroke-width="'+width+'"/><title>'+esc(r.name)+'</title><path class="progress" pathLength="100" d="'+d+'" stroke-width="'+width+'"/><path class="current" d="'+d+'" stroke-width="'+Math.max(1,width*.23)+'"/><circle cx="12" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="#ffbb89"/><circle cx="988" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="'+(ready?'#6df6d5':'#556575')+'"/></g>'
+   return '<g data-stream="'+r.id+'" style="--speed:'+(4+i*.28)+'s;--lag:-'+i*.78+'s"><path class="ribbon" d="'+d+'" stroke-width="'+width+'"/><title>'+esc(r.name)+'</title><path class="progress" pathLength="100" d="'+d+'" stroke-width="'+width+'"/><path class="current" d="'+d+'" stroke-width="'+Math.max(1,width*.23)+'"/><circle cx="12" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="#ffbb89"/><circle cx="520" cy="'+(32+t*231)+'" r="'+Math.max(2.5,width*.45)+'" fill="'+(ready?'#6df6d5':'#556575')+'"/></g>'
  }).join('')
  $('#flow').innerHTML='<article class="river"><div class="line"><small id="liveStatus">Gobi · '+(active?'Extração em andamento':data.run?'Última carga encerrada':'Aguardando carga')+'</small><a class="link" href="extracoes.html">Ver extrações ↗</a></div>'+
- '<div class="totals"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>linhas de origem · '+bytes(size)+'</p></div><div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>linhas publicadas · '+bytes(data.silverBytes)+'</p></div></div>'+
- (bronze||active?'<svg aria-hidden="true" viewBox="0 -45 1000 350" preserveAspectRatio="none"><defs><linearGradient id="riverColor"><stop stop-color="#ffae76"/><stop offset=".32" stop-color="#f2a5ff"/><stop offset=".64" stop-color="#77aaff"/><stop offset="1" stop-color="#61ffe1"/></linearGradient></defs>'+paths+'</svg>':'<p>Sem dados na Bronze.</p>')+
-
+ '<div class="flowHeads"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>Linhas de origem · '+bytes(size)+'</p></div>'+
+ '<div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>'+silver.length+' fontes · '+bytes(data.silverBytes)+'</p></div>'+
+ '<div><h2>Gold financeira</h2><strong id="goldPeriod">—</strong><p>Seis meses fechados</p></div></div>'+
+ '<div class="flowScene"><svg aria-hidden="true" viewBox="0 0 810 300" preserveAspectRatio="none"><defs><linearGradient id="riverColor"><stop stop-color="#ffa86e"/><stop offset=".35" stop-color="#eb9fff"/><stop offset=".7" stop-color="#739cff"/><stop offset="1" stop-color="#61ffe1"/></linearGradient></defs>'+paths+branches(sources)+'</svg>'+
+ '<div id="outputs">'+destination('PMR')+destination('PMP')+'</div></div>'+
  '<div class="line"><label>Destacar fluxo <select id="stream"><option value="">Todas as fontes</option>'+sources.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')+'</select></label><span id="streamInfo" role="status"></span></div><p id="streamActivity"></p></article>'+
- '<div class="macro"><a href="#explorar"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#mapa"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a></div>'
+ '<div class="publicationLine"><a href="#explorar">Explorar as fontes ↗</a><a href="#mapa">'+fmt(data.links.length)+' relações ↗</a><span id="goldTime">Consultando publicação…</span></div>'
+ all('[data-outcome]').forEach(link=>link.addEventListener('click',()=>{window.openSixMonths=link.dataset.outcome}))
+ readOutcomes()
  const highlight=()=>{
    const id=$('#stream').value
    const r=sources.find(s=>String(s.id)===id)
    all('[data-stream]').forEach(g=>g.classList.toggle('dim',!!id&&g.dataset.stream!==id))
+   all('[data-destination]').forEach(g=>g.classList.toggle('dim',!!id&&id!==g.dataset.destination))
+   for(const [i,k] of ['PMR','PMP'].entries()){
+    const dim=!!id&&!pathsToGold[k].ids.includes(Number(id))
+    all('.flowScene .b'+i).forEach(el=>el.classList.toggle('mutedBranch',dim))
+    $('.destination.'+k.toLowerCase()).classList.toggle('mutedOutput',dim)
+   }
    const live=activity?.reports.find(x=>String(x.id)===id)
    $('#streamActivity').textContent=live?describeActivity(live):activity?.run&&!activity.run.ended?'As linhas claras mostram o avanço das tarefas. Os pulsos indicam workers em atividade.':''
    $('#streamInfo').textContent=r?fmt(r.n)+' na Bronze → '+fmt(data.silver[id]?.rows)+' na Silver':'Espessura por volume de linhas'
@@ -53,7 +63,7 @@ async function pollActivity(){
    const sum=k=>current.reports.reduce((n,r)=>n+(r[k]||0),0)
    const busy=sum('busy'),total=sum('total')
    const rows=current.reports.reduce((n,r)=>n+Number(r.rows||0),0)
-   if(current.reports.length&&current.reports.every(r=>r.rows!=null))$('.totals strong').textContent=fmt(rows)
+   if(current.reports.length&&current.reports.every(r=>r.rows!=null))$('.flowHeads strong').textContent=fmt(rows)
    const state=!current.run?'Aguardando carga':!running?'Última carga encerrada':!current.control.enabled?'Extração pausada':busy?'Extraindo':'Aguardando workers'
    $('#liveStatus').textContent='Gobi · '+state+(running?' · '+fmt(busy)+' workers · '+fmt(sum('done'))+' / '+fmt(total)+' tarefas':'')
    for(const r of current.reports){

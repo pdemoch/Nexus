@@ -7,4 +7,4 @@ O CFO acompanha os recebimentos no desktop. O gráfico mensal deve permitir comp
 
 A diretoria financeira consulta o PMP por período, fornecedor e composição dos itens da compra. O painel usa o mesmo padrão de interação, navegação e acessibilidade do PMR, com prazos em dias inteiros.
 
-A visão geral acompanha Bronze e Silver. A engenharia compara execuções em Extrações. No PMR e PMP, a diretoria confere as baixas bancárias por direção, identifica a parcela considerada e abre os motivos de exclusão. Ver Publicação e baixas por banco em NEXUS_SPEC.md.
+A visão geral acompanha Bronze, Silver e Gold e permite abrir o indicador ou rastrear sua origem no grafo. A engenharia compara execuções em Extrações. No PMR e PMP, a diretoria confere as baixas bancárias por direção, identifica a parcela considerada e abre os motivos de exclusão. Ver Publicação e baixas por banco em NEXUS_SPEC.md.
