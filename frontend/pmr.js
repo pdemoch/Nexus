@@ -1,5 +1,5 @@
 (()=>{
-const terms={realizado:'Recebimento',venc:'Vencimento real',previsto:'Contratual'}
+const terms={realizado:'PMR',venc:'Vencimento real',previsto:'Contratual'}
 const content=$('#pmrResults'),form=$('#pmrFilters')
 let params,index=0,order='',descending=true
 const period=d=>d.toISOString().slice(0,7)
@@ -103,32 +103,51 @@ function monthSeries(rows){
  }
  return out
 }
-function chart(title,groups,key){
- if(!groups.length)return ''
- const monthly=key==='months',values=groups.filter(g=>g.realizado!=null).map(g=>g.realizado)
- const peak=Math.max(1,...values),floor=Math.max(0,Math.min(...values)-3)
- const y=g=>g.realizado==null?null:205-157*(g.realizado-floor)/(peak-floor+2)
- let paths='',segment='',start=0
- const buttons=groups.map((g,i)=>{
-  const name=monthly?brDate(g.grupo):g.grupo
+const seriesNames={volume:'Recebido (R$)',realizado:'PMR',venc:'Vencimento real',previsto:'Contratual'}
+const compactMoney=new Intl.NumberFormat('pt-BR',{notation:'compact',maximumFractionDigits:1})
+function niceScale(max){
+ if(max<=0)return 1
+ const unit=10**Math.floor(Math.log10(max))
+ return Math.ceil(max/unit*2)*unit/2
+}
+function lineSeries(groups,key,y){
+ let path='',last=null
+ groups.forEach((g,i)=>{
+  const value=g[key]
+  if(value==null){last=null;return}
+  const x=100*i+50,top=y(value)
+  path+=last==null?'M'+x+' '+top:'L'+x+' '+top
+  last=top
+ })
+ return '<path class="'+key+'" d="'+path+'" fill="none" vector-effect="non-scaling-stroke"/>'
+}
+function monthlyChart(groups){
+ const keys=['previsto','venc','realizado']
+ const values=groups.flatMap(g=>keys.map(k=>g[k])).filter(v=>v!=null)
+ const maxDays=niceScale(Math.max(...values)),minDays=Math.min(0,...values)
+ const maxCash=niceScale(Math.max(...groups.map(g=>Number(g.total)||0)))
+ const y=v=>240*(maxDays-v)/(maxDays-minDays)
+ const width=100*groups.length
+ const ticks=[0,.25,.5,.75,1].map(p=>'<div class="tick" style="top:'+p*240+'px"><span>'+compactMoney.format((1-p)*maxCash)+'</span><span>'+fmt(+(maxDays-(maxDays-minDays)*p).toFixed(1))+'</span></div>').join('')
+ const curves='<svg aria-hidden="true" viewBox="0 0 '+width+' 240" preserveAspectRatio="none">'+keys.map(k=>lineSeries(groups,k,y)).join('')+'</svg>'
+ const columns=groups.map((g,i)=>{
   const missing=g.realizado==null
-  const info=missing?name+' sem recebimentos':[name,money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
-  const open='<button aria-label="'+esc(info)+'" data-'+key+'="'+i+'"><span>'+esc(name)+'</span>'
-  const amount=missing?'—':fmt(+g.realizado.toFixed(2))+' d'
-  if(!monthly)return open+'<i><u style="width:'+100*g.realizado/peak+'%"></u></i><b>'+amount+'</b></button>'
-  const x=i*100+50,top=y(g)
-  if(!missing){
-   if(!segment){start=x;segment='M'+x+' '+top}
-   else segment+='C'+(x-50)+' '+y(groups[i-1])+' '+(x-50)+' '+top+' '+x+' '+top
-   if(groups[i+1]?.realizado==null){
-    paths+='<path d="'+segment+' V230 H'+start+' Z" fill="url(#pmrFade)"/><path d="'+segment+'" stroke="#74f7d7" stroke-width="3" vector-effect="non-scaling-stroke" fill="none"/>'
-    segment=''
-   }
-  }
-  return open+'<b style="top:'+(top??125)+'px">'+amount+'</b>'+(missing?'':'<i style="top:'+top+'px"></i>')+'</button>'
+  const info=missing?'Sem recebimentos':[money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
+  const markers=keys.map(k=>g[k]==null?'':'<i class="'+k+'" style="top:'+y(g[k])+'px"></i>').join('')
+  return '<button data-months="'+i+'" aria-label="'+esc(brDate(g.grupo)+' · '+info)+'">'+
+   (missing?'':'<u style="height:'+240*Number(g.total)/maxCash+'px"></u>')+markers+
+   '<b>'+(missing?'—':fmt(+g.realizado.toFixed(2))+' d')+'</b><span>'+brDate(g.grupo)+'</span></button>'
  }).join('')
- const line=monthly?'<svg aria-hidden="true" viewBox="0 0 '+groups.length*100+' 230" preserveAspectRatio="none"><defs><linearGradient id="pmrFade" x2="0" y2="1"><stop stop-color="#62ead1" stop-opacity=".32"/><stop offset="1" stop-color="#62ead1" stop-opacity="0"/></linearGradient></defs>'+[53,106,159,212].map(y=>'<path d="M0 '+y+'H'+(groups.length*100)+'" stroke="#234251" vector-effect="non-scaling-stroke"/>').join('')+paths+'</svg>':''
- return '<article class="plot"><h2>'+title+'</h2><div class="plotScroll"><div class="'+(monthly?'trend':'regions')+'" style="'+(monthly?'min-width:'+groups.length*74+'px':'')+'">'+line+buttons+'</div></div></article>'
+ return '<article class="plot monthly"><h2>Recebimentos e prazos por mês</h2>'+
+ '<div class="comboKey" role="group" aria-label="Séries visíveis">'+Object.entries(seriesNames).map(([k,v])=>'<button class="'+k+'" data-series="'+k+'" aria-pressed="true" title="Mostrar ou ocultar '+v+'">'+v+'</button>').join('')+'</div>'+
+ '<div class="plotScroll"><div class="combo" style="min-width:'+(groups.length*78+104)+'px"><div class="trend"><div class="axis"><span>R$</span><span>Dias</span></div>'+ticks+curves+columns+'</div></div></div></article>'
+}
+function regionalChart(groups){
+ const peak=Math.max(1,...groups.map(g=>g.realizado))
+ return '<article class="plot"><h2>Prazo por regional</h2><div class="regions">'+groups.map((g,i)=>{
+  const info=[g.grupo,money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
+  return '<button aria-label="'+esc(info)+'" data-regions="'+i+'"><span>'+esc(g.grupo)+'</span><i><u style="width:'+100*g.realizado/peak+'%"></u></i><b>'+fmt(+g.realizado.toFixed(2))+' d</b></button>'
+ }).join('')+'</div></article>'
 }
 function hint(button,html){
  const tip=$('#pmrTip')
@@ -150,6 +169,16 @@ document.addEventListener('scroll',()=>{
  if(tip&&!tip.hidden&&!tip.anchor?.matches(':hover,:focus-visible'))tip.hidden=true
 },true)
 function bindCharts(r){
+ const legend=all('[data-series]')
+ legend.forEach(button=>button.onclick=()=>{
+  const active=button.getAttribute('aria-pressed')==='true'
+  button.setAttribute('aria-pressed',String(!active))
+  const key=button.dataset.series
+  const selector=key==='volume'?'.trend u':'.trend .'+key+(key==='realizado'?',.trend b':'')
+  all(selector).forEach(el=>el.classList.toggle('seriesOff',active))
+  const visible=legend.filter(el=>el.getAttribute('aria-pressed')==='true')
+  legend.forEach(el=>el.disabled=visible.length===1&&visible[0]===el)
+ })
  for(const key of ['months','regions']){
   all('[data-'+key+']').forEach((button,i)=>{
    const g=r[key][i]
@@ -306,8 +335,8 @@ async function render(){
   $('#pmrExcel').disabled=!s.movimentos
   content.innerHTML='<div class="pmrMetrics">'+Object.entries({realizado:'PMR',venc:terms.venc,previsto:terms.previsto}).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
    '<div><span>'+listCols.total+'</span><strong>'+money(s.total)+'</strong></div></div>'+
-   '<div class="line"><p>'+fmt(s.notas)+' NFs · '+fmt(s.movimentos)+' recebimentos · Gold '+when(r.updated*1000)+'</p><small>Dias corridos desde a emissão do título</small></div>'+
-   (s.movimentos?'<div class="plots">'+chart('Prazo por mês',r.months,'months')+chart('Prazo por regional',r.regions.sort((a,b)=>b.realizado-a.realizado),'regions')+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
+
+   (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
    '<div class="line"><h2>'+'Ranking por razão social'+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+
    (r.items.length?grid(r.items):'<p role="status">Sem recebimentos no período para esta consulta.</p>')+
    '<div class="line"><button id="pPrev">← Anterior</button><span>Página '+(index+1)+'</span><button id="pNext">Próxima →</button></div>'

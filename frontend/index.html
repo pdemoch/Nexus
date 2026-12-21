@@ -27,10 +27,25 @@
 <section id="qualidade" hidden aria-label="Qualidade"><div id="checks"></div><div id="validation"></div></section>
 <section id="financeiro" hidden aria-label="Painel financeiro">
 <form id="finFilter" class="actions">
-<label>Indicador<select id="indicator"><option value="PMR">PMR · Recebimentos</option><option value="PMP">PMP · Pagamentos</option></select></label>
 <label id="payMonth">Mês de liquidação<input type="month" id="month"></label>
 <label id="paySearch">Buscar<input type="search" id="finTerm" maxlength="100" placeholder="Nome, código ou documento"></label><button>Pesquisar</button></form>
 <div id="pmrPanel" hidden>
+<details id="pmrConcept">
+<summary>Conceito</summary>
+<div>
+<h2>Quanto tempo levamos para receber?</h2>
+<p>O prazo médio de recebimento (PMR) mede quantos dias corridos cada real recebido levou para entrar em caixa, a partir da emissão do título. Um PMR menor indica que o dinheiro das vendas recebidas no período chegou mais cedo, em média.</p>
+<p class="formula">PMR = soma de (valor recebido × dias até a baixa) ÷ total recebido</p>
+<h3>O que determina o resultado</h3>
+<p>O mês é o da entrada do dinheiro. A partir da baixa, buscamos o título a receber e a nota fiscal de saída, mesmo que tenham sido emitidos em outro mês ou ano. Cada recebimento parcial tem seu próprio valor e prazo. Os itens da nota não multiplicam o recebimento.</p>
+<p>Consideramos baixas com entrada financeira (VL ou BL) de valor positivo, com título e nota identificados. Usamos a data e o valor registrados na baixa. Descontos, compensações, juros e multas isolados ficam fora da média. Descontos já refletidos na baixa não são deduzidos novamente.</p>
+<p>Estornos ficam de fora. Títulos com estorno ou em carteira descontada ficam em revisão, assim como vínculos incertos ou baixas anteriores à emissão. O dossiê explica cada grupo. Um cliente sem recebimento elegível não aparece no ranking. O PMR, sozinho, não mede inadimplência.</p>
+<h3>Como ler o gráfico</h3>
+<p>As barras mostram o dinheiro recebido. A linha do PMR mostra o tempo até a entrada em caixa. As outras duas linhas usam os mesmos recebimentos como peso e mostram os dias até o vencimento contratual e até o vencimento real registrado, que pode ter sido ajustado. Compare o PMR com o vencimento real para avaliar pontualidade.</p>
+<p>O total do período pondera todos os recebimentos pelos respectivos valores. Meses com maior volume têm mais influência. Use a legenda para ocultar ou exibir uma série sem alterar o cálculo. Os filtros de cliente e regional delimitam a análise. Uma lacuna indica ausência de dados para aquele prazo.</p>
+<h3>O que mudou desde o Nexus original</h3>
+<p>O original contava os dias desde a emissão da nota fiscal e podia incluir descontos e compensações na média. Também convertia prazos negativos em zero. Agora o prazo começa na emissão do título e só recebe peso quando há entrada de dinheiro. Assim, um abatimento que encerra a dívida sem gerar caixa não altera o prazo da companhia.</p>
+</div></details>
 <form id="pmrFilters">
 <div class="actions"><label>De<input required type="month" id="pmrFrom"></label><label>Até<input required type="month" id="pmrTo"></label>
 <label>Cliente ou documento<input type="search" id="pmrSearch" list="pmrNames" autocomplete="off" placeholder="Razão social, CNPJ, código ou NF" maxlength="100"></label>

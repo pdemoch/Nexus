@@ -14,8 +14,12 @@ document.body.insertAdjacentHTML('afterbegin', `<aside>
 <a href="extracoes.html" title="Extrações"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5"/></svg><span>Extrações</span></a>
 <a href="#explorar" title="Explorador"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 9h18M3 14h18M9 9v11"/></svg><span>Explorador</span></a>
 <a href="#mapa" title="Relações"><svg viewBox="0 0 24 24"><path d="M3 9h6v6H3zM15 3h6v6h-6zM15 15h6v6h-6zM9 12h3V6h3M12 12v6h3"/></svg><span>Relações</span></a>
-<a href="#qualidade" title="Qualidade"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6zM8 12l3 3 5-6"/></svg><span>Qualidade</span></a></div></div>
-<a class="finNav" href="#financeiro" title="Financeiro"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 19h20M4 15l6-7 5 4 6-9M15 3h6v6"/></svg><span>Financeiro</span></a>
+<a href="#qualidade" title="Qualidade"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6zM8 12l3 3 5-6"/></svg><span>Qualidade</span></a></div>
+<button id="financeGroup" title="Painel Financeiro" aria-label="Painel Financeiro" aria-controls="financeSteps" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 19h20M4 15l6-7 5 4 6-9M15 3h6v6"/></svg><span>Painel Financeiro</span></button>
+<div id="financeSteps">
+<a class="finNav" href="#financeiro/pmr" aria-label="PMR · Prazo médio de recebimento" title="Prazo médio de recebimento"><svg viewBox="0 0 24 24"><path d="M19 5 5 19M5 8v11h11"/></svg><span>PMR</span></a>
+<a class="finNav" href="#financeiro/pmp" aria-label="PMP · Prazo médio de pagamento" title="Prazo médio de pagamento"><svg viewBox="0 0 24 24"><path d="M5 19 19 5M8 5h11v11"/></svg><span>PMP</span></a>
+</div></div>
 <a class="graf" href="http://127.0.0.1:3000/d/nexus-bronze" target="_blank" rel="noopener" title="Grafana"><span>Grafana</span> ↗</a>
 </aside>`)
 if(location.pathname.endsWith('/extracoes.html')){
@@ -24,10 +28,12 @@ if(location.pathname.endsWith('/extracoes.html')){
     else a.setAttribute('aria-current','page')
   }
 }
-const group=$('#group')
-group.onclick=()=>{
-  const hidden=$('#steps').hidden=!$('#steps').hidden
-  group.setAttribute('aria-expanded',!hidden)
+for(const group of document.querySelectorAll('aside button[aria-controls]')){
+ const list=document.getElementById(group.getAttribute('aria-controls'))
+ group.onclick=()=>{
+  list.hidden=!list.hidden
+  group.setAttribute('aria-expanded',String(!list.hidden))
+ }
 }
 $('#collapse').onclick=()=>{
  const mini=document.body.classList.toggle('mini')

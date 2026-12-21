@@ -55,13 +55,6 @@
 #pmrResults .inset .inset .inset{background:#081924;border-color:var(--mint)}
 .plots{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:16px 0 28px}
 .plotScroll{overflow:auto}
-.trend{display:flex;position:relative;height:270px}
-.trend svg{position:absolute;inset:0;width:100%;height:230px;pointer-events:none}
-.trend button{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:end;justify-content:center;padding:0 0 12px}
-.trend b,.trend i{position:absolute;left:50%;transform:translate(-50%,-50%);color:var(--mint)}
-.trend b{margin-top:-23px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.trend i{border:2px solid #74f7d7;background:#102d38;border-radius:50%;width:11px;height:11px}
-.trend button:is(:hover,:focus-visible) i{background:var(--mint);box-shadow:0 0 0 6px #74f7d72a}
 .regions button{grid-template-columns:min(32%,230px) 1fr 80px}
 #pmrRegional{position:relative;margin:0;padding:0;border:none;max-width:100%}
 #pmrRegional summary{padding:11px 14px;cursor:pointer;border:1px solid var(--line);border-radius:10px;background:#102735}
@@ -73,3 +66,42 @@
 #pmrResults .decision{font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:4px;cursor:help}
 #pmrTip p{margin:8px 0 0;line-height:1.5}
 @media(max-width:650px){#pmrRegional>div{left:0;right:auto}}
+#finFilter[hidden]{display:none}
+#pmrConcept{margin:0 0 20px;color:var(--soft);line-height:1.55}
+#pmrConcept summary{width:fit-content;padding:6px 0;font-weight:600;cursor:pointer;color:var(--mint)}
+#pmrConcept>div{max-width:90ch;padding:6px 24px;border-left:2px solid #327a80}
+#pmrConcept :is(h2,h3){color:var(--ink);font-size:18px}
+#pmrConcept .formula{color:var(--mint);font-weight:600}
+.comboKey{display:flex;gap:12px 24px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
+.monthly .comboKey button{display:inline-flex;min-height:36px;color:var(--soft);padding:4px;font-size:14px;gap:8px;align-items:center}
+.comboKey button::before{content:"";width:24px;border-top:3px solid currentColor}
+.comboKey button:first-child::before{width:12px;height:14px;border:0;background:#397c9c;border-radius:3px}
+.comboKey .previsto::before{border-top-style:dashed}
+.comboKey .venc::before{border-top-style:dotted}
+.combo{padding:54px 42px 76px 62px}
+.trend{height:240px;display:flex;position:relative;isolation:isolate}
+.trend svg{position:absolute;width:100%;height:240px;inset:0;pointer-events:none;z-index:1}
+.monthly .seriesOff{display:none}
+.monthly .comboKey button[aria-pressed=false]{text-decoration:line-through;color:var(--soft)}
+.monthly .comboKey button:hover{background:#193747}
+.monthly .comboKey button:disabled{opacity:1}
+.monthly :is(.comboKey,.trend) .previsto{color:#d1a8ff;stroke-dasharray:8 5}
+.monthly :is(.comboKey,.trend) .venc{color:#ffd08a;stroke-dasharray:2 5}
+.monthly :is(.comboKey,.trend) .realizado{color:#74f7d7}
+.trend path{stroke:currentColor;stroke-width:2.5;stroke-linejoin:round}
+.trend path.realizado{stroke-width:3}
+.trend .tick,.trend .axis{position:absolute;width:100%;border-top:1px solid #254553;color:var(--soft);font-size:12px}
+.trend .axis{top:-26px;font-weight:700;border:0}
+.trend :is(.tick,.axis) span{position:absolute;white-space:nowrap;transform:translateY(-50%)}
+.trend :is(.tick,.axis) span:first-child{right:calc(100% + 8px)}
+.trend :is(.tick,.axis) span:last-child{left:calc(100% + 8px)}
+.trend button{flex:1 1 0;min-width:0;height:302px;position:relative;padding:0;white-space:nowrap}
+.trend button>*{position:absolute;left:50%;transform:translateX(-50%)}
+.trend button u{bottom:62px;width:58%;max-width:110px;background:linear-gradient(#397c9c,#1b4159);border-radius:6px 6px 0 0}
+.trend button span{top:276px;color:var(--soft)}
+.trend button b{top:251px;color:var(--mint);font-variant-numeric:tabular-nums}
+.trend button i{transform:translate(-50%,-50%);background:currentColor;border-radius:50%;width:6px;height:6px;z-index:2}
+.trend button i.realizado{width:10px;height:10px;background:#102735;border:2px solid currentColor}
+.trend button:is(:focus-visible,:hover) i.realizado{background:var(--mint);box-shadow:0 0 0 5px #74f7d735}
+.trend button:is(:focus-visible,:hover) u{filter:brightness(1.28)}
+@media(prefers-reduced-motion:no-preference){.trend u{animation:volumeUp .32s ease-out;transform-origin:bottom}@keyframes volumeUp{from{transform:translateX(-50%) scaleY(.25)}}}

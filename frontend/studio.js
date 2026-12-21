@@ -39,7 +39,7 @@ function home(){
  '<div class="totals"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>linhas de origem · '+bytes(size)+'</p></div><div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>linhas publicadas · '+bytes(data.silverBytes)+'</p></div></div>'+
  (bronze||active?'<svg aria-hidden="true" viewBox="0 -45 1000 350" preserveAspectRatio="none"><defs><linearGradient id="riverColor"><stop stop-color="#ffae76"/><stop offset=".32" stop-color="#f2a5ff"/><stop offset=".64" stop-color="#77aaff"/><stop offset="1" stop-color="#61ffe1"/></linearGradient></defs>'+paths+'</svg>':'<p>Sem dados na Bronze.</p>')+
  '<div class="line"><label>Destacar fluxo <select id="stream"><option value="">Todas as fontes</option>'+sources.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')+'</select></label><span id="streamInfo" role="status"></span></div><p id="streamActivity"></p></article>'+
- '<div class="macro"><a href="#qualidade"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#qualidade"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a><a href="#financeiro"><strong>Gold</strong>Financeiro · prévia ↗</a></div>'
+ '<div class="macro"><a href="#qualidade"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#qualidade"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a><a href="#financeiro"><strong>PMR</strong>Painel Financeiro ↗</a></div>'
  const highlight=()=>{
    const id=$('#stream').value
    const r=sources.find(s=>String(s.id)===id)
@@ -352,9 +352,14 @@ function show(){
  route=Object.hasOwn(pages,key)?key:'inicio'
  $('#notice').textContent=''
  for(const name of Object.keys(pages))$('#'+name).hidden=name!==route
- all('#steps a,.finNav').forEach(a=>a.hash==='#'+route?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
- $('h1').textContent=pages[route]
- document.title='Nexus · '+pages[route]
+ const financial=route==='financeiro'
+ const pmp=financial&&id==='pmp'
+ const active=financial?'#financeiro/'+(pmp?'pmp':'pmr'):'#'+route
+ all('#steps a,.finNav').forEach(a=>a.hash===active?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))
+ const title=financial?(pmp?'PMP · Prazo médio de pagamento':'PMR · Prazo médio de recebimento'):pages[route]
+ $('#stamp').hidden=financial
+ $('h1').textContent=title
+ document.title='Nexus · '+title
  if(route==='financeiro')finance()
  if(route==='inicio')home()
  if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
@@ -376,11 +381,12 @@ const brDate=d=>d?d.split('-').reverse().join('/'):'—'
 const days=n=>n==null?'—':fmt(+Number(n).toFixed(2))+' dias'
 let party=null,finPage=0
 async function finance(){
- const pmr=$('#indicator').value==='PMR'
+ const pmr=location.hash!=='#financeiro/pmp'
+ $('#finFilter').hidden=pmr
  $('#pmrPanel').hidden=!pmr
  for(const el of all('#payMonth,#paySearch,#finFilter button,#finResults'))el.hidden=pmr
  if(pmr){await window.renderPMR();return}
- const token=++serial,kind=$('#indicator').value
+ const token=++serial,kind='PMP'
  const out=$('#finResults')
  out.innerHTML='<p role="status">Consultando a Gold…</p>'
  try{
@@ -427,7 +433,7 @@ async function historyTitle(key,kind){
  }catch{body.textContent='Histórico indisponível.'}
 }
 $('#finFilter').onsubmit=e=>{e.preventDefault();party=null;finPage=0;finance()}
-$('#indicator').onchange=()=>{++serial;party=null;finPage=0;$('#finTerm').value='';finance()}
+
 $('#month').onchange=()=>{party=null;finPage=0;finance()}
 
 window.onhashchange=show

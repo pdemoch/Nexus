@@ -1,40 +1,40 @@
 :root{--rail:260px;--soft:#abbed0}
 aside{position:fixed;inset:0 auto 0 0;width:var(--rail);padding:34px 18px 24px;border-right:1px solid var(--line);background:#091623;display:flex;flex-direction:column;transition:width .25s;z-index:2}
-.brand,#steps a,.graf{display:flex;align-items:center;gap:12px}
+.brand,:is(#steps,#financeSteps) a,.graf{display:flex;align-items:center;gap:12px}
 .brand{font:720 20px Oxanium;letter-spacing:.055em;padding-left:4px}
-#steps{margin-top:8px;display:grid;gap:9px}
+:is(#steps,#financeSteps){margin-top:8px;display:grid;gap:9px}
 aside a{margin:0;color:inherit;text-decoration:none}
-#steps a,.graf{padding:14px;border-radius:10px;color:var(--soft);font-weight:700;white-space:nowrap}
-#steps svg{width:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+:is(#steps,#financeSteps) a,.graf{padding:14px;border-radius:10px;color:var(--soft);font-weight:700;white-space:nowrap}
+:is(#steps,#financeSteps) svg{width:20px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
 .graf{margin-top:auto;justify-content:space-between}
-#steps [aria-current],#steps a:hover,.graf:hover{background:#103338;color:var(--mint)}
+:is(#steps,#financeSteps) [aria-current],:is(#steps,#financeSteps) a:hover,.graf:hover{background:#103338;color:var(--mint)}
 #collapse{position:absolute;right:-14px;top:75px;border-radius:50%;width:30px;padding:0;height:30px;font-size:20px}
 .mini{--rail:84px}
 .mini aside span{display:none}
 main{margin-left:var(--rail);padding:36px clamp(24px,4vw,72px) 70px;transition:margin .25s;min-width:0}
 
-#group{margin-top:56px;display:flex;align-items:center;gap:9px;width:100%;padding:12px 8px;font-size:14px;font-weight:750;background:transparent;border:0;color:var(--ink)}
-#group svg{width:20px;flex:none;stroke:var(--mint);stroke-width:1.6;fill:none}
-#group:after{content:'⌄';margin-left:auto}
-#group[aria-expanded=false]:after{transform:rotate(-90deg)}
-#steps[hidden]{display:none}
-#steps{overflow:visible}
+:is(#group,#financeGroup){margin-top:56px;display:flex;align-items:center;gap:9px;width:100%;padding:12px 8px;font-size:14px;font-weight:750;background:transparent;border:0;color:var(--ink)}
+:is(#group,#financeGroup) svg{width:20px;flex:none;stroke:var(--mint);stroke-width:1.6;fill:none}
+:is(#group,#financeGroup):after{content:'⌄';margin-left:auto}
+:is(#group,#financeGroup)[aria-expanded=false]:after{transform:rotate(-90deg)}
+:is(#steps,#financeSteps)[hidden]{display:none}
+:is(#steps,#financeSteps){overflow:visible}
 @media(min-width:641px){
  aside{overflow:visible;padding-block:clamp(10px,3vh,34px)}
  aside [role=navigation]{min-height:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;outline-offset:-3px}
- #steps a{padding-block:clamp(5px,1.6vh,14px)}
- #group{margin-top:clamp(12px,5vh,56px)}
+ :is(#steps,#financeSteps) a{padding-block:clamp(5px,1.6vh,14px)}
+ :is(#group,#financeGroup){margin-top:clamp(12px,5vh,56px)}
 }
-.mini #group:after{display:none}
-.mini #group{justify-content:center}
+.mini :is(#group,#financeGroup):after{display:none}
+.mini :is(#group,#financeGroup){justify-content:center}
 aside :focus-visible{outline-offset:-3px}
 @media(max-width:980px){
-:root{--rail:84px}aside span,#collapse,#group:after{display:none}#group{justify-content:center}
+:root{--rail:84px}aside span,#collapse,:is(#group,#financeGroup):after{display:none}:is(#group,#financeGroup){justify-content:center}
 }
 @media(max-width:640px){
 aside{position:static;width:100%;padding:8px;flex-direction:row;align-items:center;justify-content:space-between}
-aside [role=navigation],#steps{display:flex;gap:0;align-items:center;margin:0}
-#group,#steps a{margin:0;padding:8px;width:auto}
+aside [role=navigation],:is(#steps,#financeSteps){display:flex;gap:0;align-items:center;margin:0}
+:is(#group,#financeGroup),:is(#steps,#financeSteps) a{margin:0;padding:8px;width:auto}
 .graf{display:none}main{margin:0;padding:20px 12px}
 }
 @media(prefers-reduced-motion:reduce){aside,main{transition:none}}
@@ -55,8 +55,8 @@ main :is(.actions,.line) button:enabled:active,#reload:enabled:active{transform:
  color:#071625;border-color:transparent;transition:background-position .65s,transform .2s;font-weight:700
 }
 #excel:enabled:hover,#find button:first-of-type:hover,#reload:enabled:hover,#toggle:enabled:hover{background-position:100% 50%}
-#steps a{transition:color .18s,background .22s,transform .22s}
-#steps a:hover svg{transform:translateX(2px)}
+:is(#steps,#financeSteps) a{transition:color .18s,background .22s,transform .22s}
+:is(#steps,#financeSteps) a:hover svg{transform:translateX(2px)}
 @media(prefers-reduced-motion:reduce){body *{animation:none!important;transition:none!important}}
 
 .filters,.sources,.range,.tools{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
@@ -76,6 +76,9 @@ main :is(.actions,.line) button:enabled:active,#reload:enabled:active{transform:
 .filters input{flex:1 1 180px}
 @media(max-width:640px){.range label,.sources label{max-width:100%}.filters>*{max-width:100%}}
 
-.finNav{display:flex;align-items:center;gap:12px;padding:12px 14px;color:var(--soft);font-weight:700;border-radius:10px;margin-top:12px}
-.finNav[aria-current],.finNav:hover{background:#103338;color:var(--mint)}
+#financeGroup{margin-top:16px}
+@media(max-width:640px){
+ #financeGroup{margin:0}
+ aside [role=navigation]{flex-wrap:wrap;justify-content:flex-end}
+}
 @media(max-width:640px){.finNav{margin:0;padding:6px}}
