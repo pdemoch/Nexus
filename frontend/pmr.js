@@ -329,6 +329,11 @@ function paymentSummary(r,c,included){
  return amounts+checked+note+(!r.nf?'<p>Sem nota fiscal de entrada vinculada. Este título fica fora do PMP operacional.</p>':'')+
   '<h3>'+money(included)+' considerados no PMP · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
 }
+function bankMovement(x){
+ const direction=x.recpag==='R'?'Recebimento (R)':x.recpag==='P'?'Pagamento (P)':'Direção não informada'
+ const bank=x.banco?.trim()
+ return esc(direction)+'<small>'+(bank?'Banco '+esc(bank):'Sem banco informado')+'</small>'
+}
 async function detail(key,body,client){
  body.textContent='Consultando nota e baixas…'
  try{
@@ -336,19 +341,19 @@ async function detail(key,body,client){
   if(!body.isConnected)return
   const r=h[0]
   const sum=rows=>rows.reduce((a,x)=>a+Math.round(Number(x.valor)*100),0)/100
-  const vl=sum(h.filter(x=>cash.includes(x.tipo)&&x.motivo!=='CMP'))
+  const vl=sum(h.filter(x=>cash.includes(x.tipo)&&x.motivo!=='CMP'&&x.banco?.trim()&&x.recpag===(pay?'P':'R')))
   const cp=sum(h.filter(x=>x.tipo==='CP'||x.tipo==='BA'&&x.motivo==='CMP'))
   const dc=sum(h.filter(x=>x.tipo==='DC'))
   const included=sum(h.filter(x=>x.peso!=null))
   const balance=r.valor_titulo-vl-cp-dc
-  const breakdown=pay?paymentSummary(r,reconciliation,included):'<h3>Histórico completo do título</h3><p>Baixas VL/BL '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
+  const breakdown=pay?paymentSummary(r,reconciliation,included):'<h3>Histórico completo do título</h3><p>Baixas VL/BL com banco e direção R '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
    (!r.nf?'<p>Sem nota fiscal de '+labelsUI.invoice+' vinculada. Este título não entra no '+metric+'.</p>':r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Valores brutos antes de reversões.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
    '<p>O desconto informado na baixa é uma referência. Somamos apenas o lançamento DC no resumo de descontos, sem descontá-lo novamente do valor '+labelsUI.verb+'.</p>'+
    '<h3>'+money(included)+' '+labelsUI.verb+'s no período · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
   body.innerHTML='<h3>'+esc(r.nome)+' · '+esc(r.cnpj)+'</h3><p>'+labelsUI.party+' '+esc(r.codigo)+' / '+esc(r.loja)+' · Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</p>'+
   '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · Contratual '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
   breakdown+
-  table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.peso!=null?labelsUI.amount:pay&&['JR','MT'].includes(x.tipo)&&x.situacao!=='Fora do período'?'Encargo · sem peso adicional':x.situacao)]),'Movimentos do título')+
+  table(['Data','Seq.','Direção e banco','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),bankMovement(x),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.peso!=null?labelsUI.amount:pay&&['JR','MT'].includes(x.tipo)&&x.situacao!=='Fora do período'?'Encargo · sem peso adicional':x.situacao)]),'Movimentos do título')+
   (r.nf?'<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
   (products.length?table(['Item','Código','Descrição · 152',pay?'Tipo SD1':'Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto)+(pay?(x.operacional?' · Operacional':' · Fora do escopo'):''),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>'):'')
 

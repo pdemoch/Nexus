@@ -44,3 +44,5 @@ PMP · 21/12/2026. Perfil financeiro compartilhado. Prazos em dias inteiros nos 
 21/12/2026 · SI verificado no filtro, no dossiê e nos itens do PMP. Edge, foco, teclado, estados vazio e erro com movimento reduzido e tela estreita. Axe e Impeccable sem ocorrências nas verificações realizadas.
 
 Validação do dossiê PMP em 21/12/2026 no Edge. Conferidos abertura por teclado, dica de inclusão, título com baixas parciais, retorno ao PMR, consulta vazia em largura estreita com movimento reduzido e falha simulada. Axe sem ocorrências nas cinco verificações. Detector Impeccable sem ocorrências.
+
+21/12/2026 · Dossiês financeiros no Edge. Banco e direção na mesma célula. Conferidos consulta, abertura por teclado, dica, detalhe em linha do PMR e PMP, retorno, vazio em largura estreita com movimento reduzido e erro simulado. Axe sem ocorrências nas seis verificações e detector Impeccable sem achados.
