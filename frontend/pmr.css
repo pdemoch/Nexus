@@ -1,19 +1,18 @@
 #finFilter [hidden],#pmrPanel [hidden]{display:none}
 #pmrFilters .actions{align-items:end;margin-top:15px}
 #pmrFilters label{min-width:0}
-#pmrFilters label:nth-child(3){flex:1 1 205px}
+#pmrFilters label:nth-child(3){flex:1 1 160px}
+#pmrFilters input[type=month]{width:186px;padding-inline:8px}
+#pmrSearch{width:100%}
+#pmrFilters .actions{gap:10px}
 #pmrApply{background:var(--mint);color:#062334;font-weight:700}
 #pmrApplied{font-size:13px;overflow-wrap:anywhere}
 .pmrMetrics,.series{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 .pmrMetrics{padding:26px 0;border-block:1px solid var(--line)}
 .pmrMetrics strong{display:block;font:650 clamp(22px,2.4vw,44px) Oxanium;margin-top:7px}
 .c0,.low{color:#74f7d7}.c1{color:#90bbff}.c2{color:#d1a8ff}.mid{color:#ffd08a}.high{color:#ff9f9f}
-.impact{margin:16px 0 24px;padding:12px 16px;border-left:3px solid var(--mint);background:#0b202c}
-.impact b{color:var(--mint)}.impact p{font-size:13px;margin:5px 0}
 .series{justify-content:flex-start;font-size:14px;color:#aff1ff}
-.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:25px;margin:18px 0}
 .plot{min-width:0;background:#0c1c29;padding:18px;border-radius:16px}
-.plotScroll{overflow:auto}
 #pmrResults .scroll td{white-space:nowrap}
 #pmrResults .scroll td:first-child{max-width:340px;white-space:normal}
 #pmrResults h2{scroll-margin-top:20px}
@@ -23,12 +22,7 @@
 .pmrMetrics{padding:14px 0}
 .pmrMetrics strong{font-size:clamp(20px,2vw,34px)}
 .plot{background:linear-gradient(145deg,#0e2533,#091824);border-radius:12px}
-.plotScroll{max-height:235px}
-.trend{display:flex;position:relative;height:222px}
-.trend svg{position:absolute;inset:0;height:184px;pointer-events:none}
 .plot button{border:none;background:transparent;border-radius:5px;font-size:13px}
-.trend button{position:relative;flex:1;padding:0 0 6px;display:flex;align-items:end;justify-content:center}
-.trend b{position:absolute;transform:translateY(-100%);color:var(--mint)}
 .regions button{display:grid;grid-template-columns:30% 1fr 60px;align-items:center;gap:10px;width:100%;text-align:left;overflow-wrap:anywhere}
 .regions b{text-align:right}
 .regions i,.regions u{height:7px;background:#203b4b;border-radius:8px;display:block}
@@ -49,10 +43,6 @@
  .inset,.regions u,.trend svg{animation:pmrIn .24s ease-out}
  @keyframes pmrIn{from{opacity:.2;translate:0 5px}}
 }
-.plot:has(.trend){container-type:inline-size}
-.trend button{min-width:0;flex:1 1 0;font-size:clamp(10px,calc(18cqi / var(--months)),14px);white-space:nowrap}
-.trend b{font-variant-numeric:tabular-nums}
-@container (max-width:350px){.trend button span{writing-mode:vertical-rl}.trend{height:250px}.plotScroll{max-height:none}}
 
 .dossierLead{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;padding:14px 0;border-block:1px solid var(--line)}
 .dossierLead strong{font:600 30px Oxanium;color:var(--mint)}
@@ -63,3 +53,23 @@
 #pmrResults .inset [aria-label^="Auditoria"] td{white-space:normal;line-height:1.35}
 #pmrResults .inset h4{margin:4px 0 12px}
 #pmrResults .inset .inset .inset{background:#081924;border-color:var(--mint)}
+.plots{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;margin:16px 0 28px}
+.plotScroll{overflow:auto}
+.trend{display:flex;position:relative;height:270px}
+.trend svg{position:absolute;inset:0;width:100%;height:230px;pointer-events:none}
+.trend button{position:relative;flex:1 1 0;min-width:0;display:flex;align-items:end;justify-content:center;padding:0 0 12px}
+.trend b,.trend i{position:absolute;left:50%;transform:translate(-50%,-50%);color:var(--mint)}
+.trend b{margin-top:-23px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.trend i{border:2px solid #74f7d7;background:#102d38;border-radius:50%;width:11px;height:11px}
+.trend button:is(:hover,:focus-visible) i{background:var(--mint);box-shadow:0 0 0 6px #74f7d72a}
+.regions button{grid-template-columns:min(32%,230px) 1fr 80px}
+#pmrRegional{position:relative;margin:0;padding:0;border:none;max-width:100%}
+#pmrRegional summary{padding:11px 14px;cursor:pointer;border:1px solid var(--line);border-radius:10px;background:#102735}
+#pmrRegional>div{position:absolute;top:calc(100% + 5px);right:0;background:#0d2030;border:1px solid var(--line);border-radius:12px;z-index:20;width:min(280px,75vw);padding:12px;box-shadow:0 12px 32px #0007}
+#pmrRegional fieldset{margin:10px 0 0;border:0;padding:0}
+#pmrRegions{max-height:36vh;overflow:auto}
+#pmrRegions label{display:flex;align-items:center;gap:9px;padding:7px;cursor:pointer}
+#pmrRegions input{width:auto;accent-color:var(--mint)}
+#pmrResults .decision{font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:4px;cursor:help}
+#pmrTip p{margin:8px 0 0;line-height:1.5}
+@media(max-width:650px){#pmrRegional>div{left:0;right:auto}}

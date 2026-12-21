@@ -34,3 +34,5 @@ PMR · Emissão do título ao lado do recebimento. Emissão da NF preservada com
 21/12/2026 · Indicador único identificado como PMR. Edge e axe verificados no painel, linhas expandidas, teclado, PMP, estado vazio e erro com movimento reduzido. Detector Impeccable sem ocorrências.
 
 21/12/2026 · Dossiê do PMR na linha do cliente, com grupos expansíveis e decisão textual. Edge validou paginação, baixa sem nota, pendência, itens da nota, foco, Enter, Escape, carregamento, vazio e erro. Movimento reduzido a 390 px nos estados vazio e erro. Axe sem violações nas superfícies testadas e Impeccable sem ocorrências.
+
+PMR · 21/12/2026. Curva mensal em largura total acima das regionais e do ranking. Verificado em Edge de 1024 a 1440 px, filtro múltiplo, dicas de cálculo, foco, Escape e expansão. Vazio e erro a 390 px com movimento reduzido. Axe sem violações nas superfícies testadas. Excel de duas regionais reconciliado. Detector Impeccable sem ocorrências após ajuste das linhas de referência do gráfico.

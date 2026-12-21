@@ -34,6 +34,7 @@
 <form id="pmrFilters">
 <div class="actions"><label>De<input required type="month" id="pmrFrom"></label><label>Até<input required type="month" id="pmrTo"></label>
 <label>Cliente ou documento<input type="search" id="pmrSearch" list="pmrNames" autocomplete="off" placeholder="Razão social, CNPJ, código ou NF" maxlength="100"></label>
+<details id="pmrRegional"><summary>Todas as regionais</summary><div><button type="button" id="pmrAllRegions">Todas as regionais</button><fieldset><legend>Regionais</legend><div id="pmrRegions"></div></fieldset></div></details>
 <button id="pmrApply">Gerar PMR</button><button type="reset">Limpar</button><button type="button" id="pmrExcel">↓ Excel</button></div>
 <datalist id="pmrNames"></datalist><p id="pmrApplied"></p></form>
 <div id="pmrResults"></div></div>

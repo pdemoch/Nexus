@@ -54,6 +54,7 @@ def connection():
 
 
 class Lookup(BaseModel):
+    regions: list[str] = Field(default_factory=list, max_length=5000)
     start: str = Field("1000-01", pattern=MONTH)
     end: str = Field("9999-12", pattern=MONTH)
     term: str = Field(min_length=3, max_length=100)
@@ -67,9 +68,10 @@ def clients(p: Lookup):
             """
            select distinct nome,cnpj from gold where rota='PMR' and nome is not null and situacao='Incluído'
            and strftime(dia,'%Y-%m') between ? and ?
+           and (len(?::varchar[])=0 or list_contains(?::varchar[],coalesce(nullif(regional,''),'Sem cadastro')))
            and contains(lower(concat_ws(' ',nome,cnpj,codigo)),lower(?))
            order by nome,cnpj limit 15""",
-            [p.start, p.end, p.term],
+            [p.start, p.end, p.regions, p.regions, p.term],
         )
 
 
@@ -241,6 +243,8 @@ def dossier(p: Dossier):
             """select tipo,motivo,especie,peso is not null as included,
             count(*) quantidade, sum(valor) bruto,sum(peso) recebido,
             countif(chave is null) pendentes,
+            countif(chave is null and coalesce(vinculos_se1,0)=0) sem_titulo,
+            countif(chave is null and vinculos_se1>1) varios_titulos,
             string_agg(distinct situacao,' · ' order by situacao) decisoes
             from base group by all order by included desc,bruto desc,tipo,motivo,especie""",
             [],
@@ -288,6 +292,16 @@ def pmr(p: Query):
             tie = "cliente"
         return {
             **groups,
+            "region_options": [
+                v[0]
+                for v in db.execute(
+                    """
+                select distinct coalesce(nullif(regional,''),'Sem cadastro')
+                from gold where rota='PMR' and situacao='Incluído' and dia between ? and ?
+                order by 1""",
+                    [start, end],
+                ).fetchall()
+            ],
             "summary": summary,
             **page_rows(db, p, sql, fallback, tie, []),
             "reasons": reasons,

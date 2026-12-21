@@ -16,6 +16,26 @@ function describe(k,v){
  return v+' · '+label
 }
 form.addEventListener('input',()=>{$('#pmrApplied').textContent='Alterações pendentes. Gere o PMR para atualizar o painel e o Excel.';$('#pmrExcel').disabled=true})
+const regional=$('#pmrRegional')
+const selection=()=>all('#pmrRegions input:checked').map(el=>el.value)
+function regionLabel(){
+ const selected=selection()
+ regional.querySelector('summary').textContent=selected.length>1?selected.length+' regionais':selected[0]||'Todas as regionais'
+ $('#pmrNames').replaceChildren()
+}
+function regionOptions(options){
+ const selected=selection()
+ $('#pmrRegions').innerHTML=[...new Set([...options,...selected])].map(v=>'<label><input type="checkbox" value="'+esc(v)+'" '+(selected.includes(v)?'checked':'')+'>'+esc(v)+'</label>').join('')
+ regionLabel()
+}
+regional.onchange=regionLabel
+$('#pmrAllRegions').onclick=()=>{
+ all('#pmrRegions input').forEach(el=>el.checked=false)
+ regionLabel()
+ form.dispatchEvent(new Event('input'))
+}
+document.addEventListener('click',e=>{if(!regional.contains(e.target))regional.open=false})
+regional.onkeydown=e=>{if(e.key==='Escape'){regional.open=false;regional.querySelector('summary').focus()}}
 function defaults(){
  const now=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'})
  const first=new Date(now.slice(0,7)+'-01T00:00:00Z')
@@ -23,17 +43,20 @@ function defaults(){
  $('#pmrFrom').value=back(6)
  $('#pmrTo').value=back(1)
  $('#pmrSearch').value=''
+ all('#pmrRegions input').forEach(el=>el.checked=false)
+ regionLabel()
 
 }
 function apply(){
  const start=$('#pmrFrom').value,end=$('#pmrTo').value
  if(!start||!end||end<start){$('#pmrApplied').textContent='Confira o intervalo de meses.';return}
- params={start,end,search:$('#pmrSearch').value.trim()}
+ regional.open=false
+ params={start,end,filters:{regional:selection()},search:$('#pmrSearch').value.trim()}
  index=0;order='';descending=true
  render()
 }
 function rangeText(){
- return [brDate(params.start)+' a '+brDate(params.end),params.search].filter(Boolean).join(' · ')
+ return [brDate(params.start)+' a '+brDate(params.end),params.filters.regional.join(', ')||'Todas as regionais',params.search].filter(Boolean).join(' · ')
 }
 let lookupTimer
 $('#pmrSearch').oninput=()=>{
@@ -43,7 +66,7 @@ $('#pmrSearch').oninput=()=>{
  if(term.length<3)return
  lookupTimer=setTimeout(async()=>{
   try{
-    const found=await api('pmr/clients',{term,start:$('#pmrFrom').value,end:$('#pmrTo').value})
+    const found=await api('pmr/clients',{term,regions:selection(),start:$('#pmrFrom').value,end:$('#pmrTo').value})
     if($('#pmrSearch').value.trim()===term)$('#pmrNames').replaceChildren(...found.map(c=>new Option(c.cnpj||c.nome,c.nome)))
   }catch{ /* Pesquisa livre permanece disponível. */ }
  },320)
@@ -69,46 +92,71 @@ async function exportSheet(e,client){
 function measure(v){
  return v==null?'—':'<span class="band '+(v<=30?'low':v<=60?'mid':'high')+'">'+days(v)+'</span>'
 }
+function monthSeries(rows){
+ const found=new Map(rows.map(g=>[g.grupo,g]))
+ const out=[]
+ for(let m=params.start;m<=params.end;){
+  out.push(found.get(m)||{grupo:m,realizado:null,movimentos:0})
+  if(m===params.end)break
+  const [y,n]=m.split('-').map(Number)
+  m=n===12?(y+1)+'-01':y+'-'+String(n+1).padStart(2,'0')
+ }
+ return out
+}
 function chart(title,groups,key){
  if(!groups.length)return ''
- const monthly=key==='months'
- const name=g=>monthly?brDate(g.grupo):g.grupo
- const peak=Math.max(1,...groups.map(g=>g.realizado))
- const width=Math.max(420,groups.length*75)
- const step=width/groups.length
- const floor=Math.max(0,Math.min(...groups.map(g=>g.realizado))-3)
- const points=groups.map((g,i)=>[(i+.5)*step,166-132*(g.realizado-floor)/(peak-floor+2)])
- const path=points.map(([x,y],i)=>i?'C'+(x-step/2)+' '+points[i-1][1]+' '+(x-step/2)+' '+y+' '+x+' '+y:'M'+x+' '+y).join(' ')
- const line=monthly?'<svg aria-hidden="true" viewBox="0 0 '+width+' 184" preserveAspectRatio="none"><defs><linearGradient id="pmrFade" x2="0" y2="1"><stop stop-color="#62ead1" stop-opacity=".32"/><stop offset="1" stop-color="#62ead1" stop-opacity="0"/></linearGradient></defs>'+
- [35,105,174].map(y=>'<path d="M0 '+y+'H'+width+'" stroke="#234251"/>').join('')+
- '<path d="'+path+'V184H'+step/2+'Z" fill="url(#pmrFade)"/><path d="'+path+'" stroke="#74f7d7" stroke-width="3" fill="none"/>'+
- points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#74f7d7"/>').join('')+'</svg>':''
- const bars=groups.map((g,i)=>{
-  const info=[name(g),money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
-  return '<button aria-label="'+esc(info)+'" data-'+key+'="'+i+'"><span>'+esc(name(g))+'</span>'+
-  (monthly?'':'<i><u style="width:'+100*g.realizado/peak+'%"></u></i>')+
-  '<b style="top:'+points[i][1]/184*180+'px">'+fmt(+g.realizado.toFixed(1))+' d</b></button>'
+ const monthly=key==='months',values=groups.filter(g=>g.realizado!=null).map(g=>g.realizado)
+ const peak=Math.max(1,...values),floor=Math.max(0,Math.min(...values)-3)
+ const y=g=>g.realizado==null?null:205-157*(g.realizado-floor)/(peak-floor+2)
+ let paths='',segment='',start=0
+ const buttons=groups.map((g,i)=>{
+  const name=monthly?brDate(g.grupo):g.grupo
+  const missing=g.realizado==null
+  const info=missing?name+' sem recebimentos':[name,money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
+  const open='<button aria-label="'+esc(info)+'" data-'+key+'="'+i+'"><span>'+esc(name)+'</span>'
+  const amount=missing?'—':fmt(+g.realizado.toFixed(2))+' d'
+  if(!monthly)return open+'<i><u style="width:'+100*g.realizado/peak+'%"></u></i><b>'+amount+'</b></button>'
+  const x=i*100+50,top=y(g)
+  if(!missing){
+   if(!segment){start=x;segment='M'+x+' '+top}
+   else segment+='C'+(x-50)+' '+y(groups[i-1])+' '+(x-50)+' '+top+' '+x+' '+top
+   if(groups[i+1]?.realizado==null){
+    paths+='<path d="'+segment+' V230 H'+start+' Z" fill="url(#pmrFade)"/><path d="'+segment+'" stroke="#74f7d7" stroke-width="3" vector-effect="non-scaling-stroke" fill="none"/>'
+    segment=''
+   }
+  }
+  return open+'<b style="top:'+(top??125)+'px">'+amount+'</b>'+(missing?'':'<i style="top:'+top+'px"></i>')+'</button>'
  }).join('')
- return '<article class="plot"><h2>'+title+'</h2><div class="plotScroll"><div class="'+(monthly?'trend':'regions')+'" style="'+(monthly?'--months:'+groups.length:'')+'">'+line+bars+'</div></div></article>'
+ const line=monthly?'<svg aria-hidden="true" viewBox="0 0 '+groups.length*100+' 230" preserveAspectRatio="none"><defs><linearGradient id="pmrFade" x2="0" y2="1"><stop stop-color="#62ead1" stop-opacity=".32"/><stop offset="1" stop-color="#62ead1" stop-opacity="0"/></linearGradient></defs>'+[53,106,159,212].map(y=>'<path d="M0 '+y+'H'+(groups.length*100)+'" stroke="#234251" vector-effect="non-scaling-stroke"/>').join('')+paths+'</svg>':''
+ return '<article class="plot"><h2>'+title+'</h2><div class="plotScroll"><div class="'+(monthly?'trend':'regions')+'" style="'+(monthly?'min-width:'+groups.length*74+'px':'')+'">'+line+buttons+'</div></div></article>'
 }
-function bindCharts(r){
+function hint(button,html){
  const tip=$('#pmrTip')
+ const hide=()=>{if(tip.anchor===button)tip.hidden=true}
+ const show=e=>{
+  if(tip.anchor!==button)tip.innerHTML=html
+  tip.anchor=button
+  tip.hidden=false
+  const rect=button.getBoundingClientRect(),x=e.clientX||rect.left,y=e.clientY||rect.top
+  tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,x+16))+'px'
+  tip.style.top=Math.max(4,y+tip.offsetHeight+18>innerHeight?y-tip.offsetHeight-10:y+14)+'px'
+ }
+ button.onpointermove=button.onpointerenter=button.onfocus=button.onclick=show
+ button.onpointerleave=button.onblur=hide
+ button.onkeydown=e=>{if(e.key==='Escape'){hide();e.stopPropagation()}}
+}
+document.addEventListener('scroll',()=>{
+ const tip=$('#pmrTip')
+ if(tip&&!tip.hidden&&!tip.anchor?.matches(':hover,:focus-visible'))tip.hidden=true
+},true)
+function bindCharts(r){
  for(const key of ['months','regions']){
   all('[data-'+key+']').forEach((button,i)=>{
    const g=r[key][i]
-   const hide=()=>tip.hidden=true
-   const show=e=>{
-    tip.innerHTML='<strong>'+esc(key==='months'?brDate(g.grupo):g.grupo)+'</strong>'+
-    Object.entries(terms).map(([k,v])=>'<div>'+v+'<b>'+days(g[k])+'</b></div>').join('')+
-    '<div>'+fmt(g.movimentos)+' mov.<b>'+money(g.total)+'</b></div>'
-    tip.hidden=false
-    const rect=button.getBoundingClientRect(),x=e.clientX||rect.left,y=e.clientY||rect.top
-    tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,x+16))+'px'
-    tip.style.top=Math.max(4,y+tip.offsetHeight+18>innerHeight?y-tip.offsetHeight-10:y+14)+'px'
-   }
-   button.onpointermove=button.onpointerenter=button.onfocus=button.onclick=show
-   button.onpointerleave=button.onblur=hide
-   button.onkeydown=e=>{if(e.key==='Escape')hide()}
+   hint(button,'<strong>'+esc(key==='months'?brDate(g.grupo):g.grupo)+'</strong>'+
+    (g.realizado==null?'<p>Sem recebimentos neste mês. O prazo não é zero.</p>':
+     Object.entries(terms).map(([k,v])=>'<div>'+v+'<b>'+days(g[k])+'</b></div>').join('')+
+     '<div>'+fmt(g.movimentos)+' mov.<b>'+money(g.total)+'</b></div>'))
   })
  }
 }
@@ -150,6 +198,21 @@ function reason(g){
  if(g.tipo==='BA')return 'Baixa sem entrada de caixa'
  return g.decisoes
 }
+function explanation(g){
+ if(g.included)return 'O dinheiro entrou na empresa. A baixa tem valor positivo, título e nota fiscal identificados. O valor recebido pondera os dias entre a emissão do título e a baixa.'
+ let text
+ if(['ES','E2'].includes(g.tipo))text='O estorno desfaz uma operação anterior. Ele não representa um novo recebimento.'
+ else if(g.tipo==='CP'||g.motivo==='CMP')text='A compensação usa um crédito para abater uma obrigação. Não houve nova entrada de dinheiro nessa baixa.'
+ else if(g.tipo==='DC')text='O desconto reduz o valor a receber. O PMR já usa o valor efetivamente recebido, sem deduzir o desconto novamente.'
+ else if(g.tipo==='BA')text='Esta baixa movimenta o saldo do título sem registrar dinheiro novo em caixa.'
+ else if(['VL','BL'].includes(g.tipo))text='A baixa está fora do cálculo. '+g.decisoes+'.'
+ else text='O movimento não comprova uma entrada de caixa elegível. '+g.decisoes+'.'
+ if(g.sem_titulo)text+=' Em '+fmt(g.sem_titulo)+(g.sem_titulo===1?' movimento':' movimentos')+', nenhum título corresponde aos dados da baixa.'
+ if(g.varios_titulos)text+=' Em '+fmt(g.varios_titulos)+(g.varios_titulos===1?' movimento':' movimentos')+', mais de um título corresponde à mesma baixa.'
+ if(g.pendentes>g.sem_titulo+g.varios_titulos)text+=' Há movimentos com mais de uma origem financeira possível.'
+ if(g.pendentes)text+=' Sem vínculo único significa que o Nexus não consegue atribuir a baixa a um título com segurança. Isso não comprova inadimplência.'
+ return text
+}
 async function dossier(body,client){
  body.innerHTML='<p role="status">Conferindo os movimentos do cliente…</p>'
  try{
@@ -158,15 +221,14 @@ async function dossier(body,client){
   const lines=groups.map((g,i)=>[
    '<button class="link" data-group="'+i+'" aria-expanded="false">'+display('tipo',g.tipo)+'</button>',
    display('motivo',g.motivo),display('especie',g.especie),fmt(g.quantidade),money(g.bruto),
-   '<span class="'+(g.included?'low':'secondary')+'">'+(g.included?'Entra':'Fora')+'</span><small>'+esc(reason(g))+'</small>'+
-    (g.pendentes?'<small class="mid">'+fmt(g.pendentes)+' sem vínculo único</small>':'')
+   '<button class="decision" data-decision="'+i+'" aria-label="'+(g.included?'Entra':'Fora')+'. '+esc(explanation(g))+'">'+(g.included?'Entra':'Fora')+'</button>'
   ])
   body.innerHTML='<div class="line"><h3>'+esc(client)+'</h3><button data-export>↓ Excel dos recebimentos</button></div>'+
    '<div class="dossierLead"><strong>'+days(s.realizado)+'</strong><div><b>'+money(s.total)+' recebidos</b><p>'+fmt(s.movimentos)+' de '+fmt(s.registros)+' movimentos entram no PMR · '+fmt(s.titulos)+' títulos · '+fmt(s.notas)+' notas</p></div></div>'+
    '<p>O PMR pondera os dias entre a emissão de cada título e a baixa pelo valor recebido. Abra um tipo de baixa para conferir os documentos.</p>'+
    table(['Tipo de baixa','Motivo','Espécie do título','Movimentos','Valor lançado','Efeito no PMR'],lines,'Auditoria por tipo e motivo de baixa')+
-   '<p class="auditNote">Os valores lançados podem representar os dois lados de uma compensação. Somar todas as linhas duplicaria valores.'+
-   (s.pendentes?' Há '+fmt(s.pendentes)+' movimentos sem vínculo único. Você pode consultar os dados da SE5 nessas linhas.':'')+'</p>'
+   '<p class="auditNote">Os lançamentos podem representar os dois lados da mesma compensação. Apenas as entradas de caixa têm peso no PMR.</p>'
+  body.querySelectorAll('[data-decision]').forEach(b=>hint(b,'<strong>'+b.textContent+' no PMR</strong><p>'+esc(explanation(groups[+b.dataset.decision]))+'</p>'))
   body.querySelector('[data-export]').onclick=e=>exportSheet(e,client)
   body.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{
    const region=expand(b)
@@ -175,7 +237,7 @@ async function dossier(body,client){
  }catch{body.innerHTML='<p role="alert">Não foi possível consultar o dossiê. Reabra a linha para tentar novamente.</p>'}
 }
 function pending(body,r){
- body.innerHTML='<h4>Movimento sem vínculo único · SE5</h4><p>'+esc(r.classe)+' · '+fmt(r.vinculos_se1||0)+' títulos candidatos na SE1. Este lançamento fica fora do PMR.</p>'+
+ body.innerHTML='<h4>Movimento sem vínculo único · SE5</h4><p>Não foi possível identificar com segurança um único título para esta baixa. Isso não comprova inadimplência.</p><p>'+esc(r.classe)+' · '+fmt(r.vinculos_se1||0)+' títulos candidatos na SE1. Este lançamento fica fora do PMR.</p>'+
  '<p>Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+' · Sequência '+esc(r.sequencia)+' · Cliente '+esc(r.codigo)+' / '+esc(r.loja)+'</p>'+
  '<p>'+brDate(r.dia)+' · '+money(r.valor)+' · '+display('tipo',r.tipo)+' · '+display('motivo',r.motivo)+'</p>'
 }
@@ -203,7 +265,7 @@ async function movements(body,client,group,page=0,sort='',desc=true){
 function grid(items,client=false,sorted=order,down=descending){
  const cols=client?detailCols:listCols
  const heads=Object.entries(cols).map(([k,v])=>'<button data-pmrsort="'+k+'">'+v+(k===sorted?(down?' ↓':' ↑'):' ↕')+'</button>')
- return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" aria-expanded="false" data-openpmr="'+i+'">'+esc(r[k]||'Sem número')+(client&&!r.chave?'<small class="mid">Conferir vínculo</small>':'')+'</button>')),client?'Movimentos':'Clientes')
+ return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" aria-expanded="false" data-openpmr="'+i+'">'+esc(r[k]||'Sem número')+(client&&!r.chave?'<small>Conferir vínculo</small>':'')+'</button>')),client?'Movimentos':'Clientes')
 }
 async function detail(key,body,client){
  body.textContent='Consultando nota e baixas…'
@@ -238,13 +300,14 @@ async function render(){
  try{
   const r=await api('pmr',{...params,page:index,sort:order,desc:descending})
   if(token!==serial)return
-  const s=r.summary,impact=s.total/s.days
+  const s=r.summary
+  regionOptions(r.region_options)
+  if(s.movimentos)r.months=monthSeries(r.months)
   $('#pmrExcel').disabled=!s.movimentos
   content.innerHTML='<div class="pmrMetrics">'+Object.entries({realizado:'PMR',venc:terms.venc,previsto:terms.previsto}).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
    '<div><span>'+listCols.total+'</span><strong>'+money(s.total)+'</strong></div></div>'+
    '<div class="line"><p>'+fmt(s.notas)+' NFs · '+fmt(s.movimentos)+' recebimentos · Gold '+when(r.updated*1000)+'</p><small>Dias corridos desde a emissão do título</small></div>'+
-   (s.movimentos?'<div class="plots">'+chart('Prazo por mês',r.months,'months')+chart('Prazo por regional',r.regions.sort((a,b)=>b.realizado-a.realizado),'regions')+'</div><div id="pmrTip" hidden></div>'+
-   ('<details><summary>Capital de giro estimado</summary><p>1 dia · '+money(impact)+' / 5 dias · '+money(impact*5)+' · Recebido dividido por '+s.days+' dias de calendário.</p></details>'):'')+
+   (s.movimentos?'<div class="plots">'+chart('Prazo por mês',r.months,'months')+chart('Prazo por regional',r.regions.sort((a,b)=>b.realizado-a.realizado),'regions')+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
    '<div class="line"><h2>'+'Ranking por razão social'+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+
    (r.items.length?grid(r.items):'<p role="status">Sem recebimentos no período para esta consulta.</p>')+
    '<div class="line"><button id="pPrev">← Anterior</button><span>Página '+(index+1)+'</span><button id="pNext">Próxima →</button></div>'
