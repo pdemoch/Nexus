@@ -34,7 +34,7 @@ MONTH = r"^[1-9][0-9]{3}-(0[1-9]|1[012])$"
 
 
 class Query(BaseModel):
-    mode: Literal["cash", "custom", "original"] = "custom"
+    mode: Literal["cash", "custom", "original"] = "cash"
     start: str = Field(pattern=MONTH)
     end: str = Field(pattern=MONTH)
     filters: dict[str, list[str]] = Field(default_factory=dict, max_length=16)
@@ -58,6 +58,8 @@ def connection():
 
 
 class Lookup(BaseModel):
+    start: str = Field("1000-01", pattern=MONTH)
+    end: str = Field("9999-12", pattern=MONTH)
     term: str = Field(min_length=3, max_length=100)
 
 
@@ -67,10 +69,11 @@ def clients(p: Lookup):
         return rows(
             db,
             """
-           select distinct nome,cnpj from gold where rota='PMR' and nome is not null
+           select distinct nome,cnpj from gold where rota='PMR' and nome is not null and situacao='Incluído'
+           and strftime(dia,'%Y-%m') between ? and ?
            and contains(lower(concat_ws(' ',nome,cnpj,codigo)),lower(?))
            order by nome,cnpj limit 15""",
-            [p.term],
+            [p.start, p.end, p.term],
         )
 
 
@@ -190,6 +193,9 @@ def prepare_base(db, p: Query, key=None):
 def pmr(p: Query):
     with connection() as db:
         start, end = prepare_base(db, p)
+        if p.mode == "cash":
+            # O histórico do título continua consultando a Gold completa.
+            db.execute("delete from base where peso is null")
         if p.excel:
             return export(db)
         summary = rows(

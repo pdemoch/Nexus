@@ -71,6 +71,10 @@ def check_pmr():
             [period],
         ).fetchall()
     result = pmr(Query(start=period, end=period))
+    if result["summary"]["registros"] != len(sample) or any(
+        not row["movimentos"] or not row["total"] for row in result["items"]
+    ):
+        raise ValueError("PMR de caixa com linhas sem recebimento")
     for mode in ("cash", "custom", "original"):
         trial = pmr(
             Query(start=period, end=period, mode=mode, types=["VL", "BL", "CP", "DC"])
