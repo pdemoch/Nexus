@@ -4,15 +4,16 @@ import math
 
 import duckdb
 from finance_api import Finance, finance
+from finance_audit import INTERNAL_CODE, OPERATIONAL_TYPES
 from finance_gold import DEST
 
 
 def check():
     with duckdb.connect() as db:
         db.read_parquet(str(DEST)).create_view("g")
-        invalid = db.sql("""
+        invalid = db.sql(f"""
             select count(*) from g where situacao='Incluído' and (
-                motivo='CMP' or tipo not in ('VL','BL') or emissao is null or dias is null or dias<0
+                codigo='{INTERNAL_CODE}' or motivo='CMP' or tipo not in ('VL','BL') or emissao is null or dias is null or dias<0
                 or (rota='PMR' and dias is distinct from dia-titulo)
                 or chave in (select chave from g where tipo in ('E2','ES','V2') and chave is not null))
         """).fetchone()[0]
@@ -150,7 +151,8 @@ def check_pmp():
     item = payment_dossier(req)["items"][0]
     invoice = payment_title(Title(key=item["chave"], query=query))
     if not invoice["products"] or any(
-        x["produto"] not in {"PA", "MP", "ME", "EM", "PP"} for x in invoice["products"]
+        not x["operacional"] or x["produto"] not in OPERATIONAL_TYPES
+        for x in invoice["products"]
     ):
         raise ValueError("Itens da nota operacional inválidos")
     export = payment_pmr(query.model_copy(update={"excel": True}))

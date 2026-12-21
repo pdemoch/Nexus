@@ -9,6 +9,7 @@ import duckdb
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 from finance_api import analytical_view, rows
+from finance_audit import INTERNAL_CODE, OPERATIONAL
 from finance_gold import DEST
 from pydantic import BaseModel, Field
 from spreadsheet import write_book
@@ -51,14 +52,14 @@ def connection(pay=False):
     db = duckdb.connect(config={"threads": 1, "memory_limit": "280MB"})
     if pay:
         db.read_parquet(str(DEST)).create_view("ledger")
-        db.execute("""create view movimentos as select * replace(
+        db.execute(f"""create view movimentos as select * replace(
             fornecedor_se5 as codigo_se5, fornecedor_nome_se5 as nome_se5,
             vinculos_se2 as vinculos_se1,
             produtos as regional, filial as segmento,
             null as gerente_nome, null as coordenador_nome, null as executivo_nome,
             null as status_cliente, null as canal
-        ) from ledger where rota='PMP' or (rota is null and fornecedor_nome_se5 is not null
-            and nullif(trim(codigo_se5),'') is null);
+        ) from ledger where fornecedor_se5 is distinct from '{INTERNAL_CODE}' and (rota='PMP' or (rota is null and fornecedor_nome_se5 is not null
+            and nullif(trim(codigo_se5),'') is null));
         create view gold as select * from movimentos where rota='PMP'""")
     else:
         analytical_view(db)
@@ -397,7 +398,7 @@ def _title(p: Title, pay):
             db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
             items = rows(
                 db,
-                """select d1_item item,d1_cod codigo,d1_tp produto,p.Descricao descricao,d1_quant quantidade,
+                f"""select d1_item item,d1_cod codigo,d1_tp produto,coalesce({OPERATIONAL},false) operacional,p.Descricao descricao,d1_quant quantidade,
             d1_um unidade,d1_total/nullif(d1_quant,0) unitario,d1_total total,d1_lotectl lote
             from read_parquet('/silver/589/*.parquet') left join cad.produtos p on d1_cod=p.Codigo
             where f1_filial=? and f1_serie=? and f1_doc=? and f1_fornece=? and f1_loja=? and f1_emissao=?

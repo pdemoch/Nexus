@@ -3,6 +3,7 @@ from typing import Literal
 
 import duckdb
 from fastapi import APIRouter, HTTPException
+from finance_audit import INTERNAL_CODE
 from finance_gold import DEST
 from pydantic import BaseModel, Field
 
@@ -11,7 +12,10 @@ router = APIRouter(prefix="/api/engineering")
 
 def analytical_view(db):
     # Preserva a Gold integral para auditoria.
-    db.read_parquet(str(DEST)).create_view("movimentos")
+    db.read_parquet(str(DEST)).create_view("ledger")
+    db.execute(f"""create view movimentos as select * from ledger
+        where (case when rota='PMP' then fornecedor_se5 else codigo_se5 end)
+        is distinct from '{INTERNAL_CODE}'""")
     db.execute("""create view gold as select * from movimentos
         where rota is distinct from 'PMR' or (
             nullif(trim(nf),'') is not null and emissao is not null

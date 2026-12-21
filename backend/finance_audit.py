@@ -5,7 +5,10 @@ from pathlib import Path
 import duckdb
 import xlsxwriter
 
-OPERATIONAL = "d1_tp in ('PA','ME','MP','EM','PP')"
+OPERATIONAL_TYPES = ("PA", "ME", "MP", "EM", "PP", "SI")
+OPERATIONAL = f"d1_tp in {OPERATIONAL_TYPES}"
+INTERNAL_CODE = "000001"
+INTERNAL_REASON = "Transferência interna entre unidades"
 
 SOURCES = {
     592: "e5_data",
@@ -108,6 +111,8 @@ def policy_views(db):
       select a.*,r.registered client_found,p.registered supplier_found,
              r.items sales_items,p.items purchase_items,p.eligible,
         case
+          when (classe='Somente receber' and e5_cliente='{INTERNAL_CODE}')
+            or (classe='Somente pagar' and e5_clifor='{INTERNAL_CODE}') then '{INTERNAL_REASON}'
           when e5_tipodoc in ('ES','E2') then 'Estorno excluído'
           when e5_tipodoc='CP' or e5_motbx='CMP' then 'Compensação no detalhe'
           when e5_tipodoc in ('BA','V2','JR','MT','DC') then 'Sem caixa no extrato'
@@ -290,7 +295,7 @@ def export(db, path):
             [
                 "O valor registrado é a soma bruta do 592. Não representa entrada ou saída líquida.",
                 "Rotas distingue parcelas explícitas e parcelas únicas, vazias nos dois lados.",
-                "O PMP operacional classifica itens PA, ME, MP, EM e PP antes de avaliar a baixa. Várias linhas de nota podem representar itens.",
+                "O PMP operacional classifica itens PA, ME, MP, EM, PP e SI antes de avaliar a baixa. Várias linhas de nota podem representar itens.",
                 "Vínculos separa os movimentos em grupos exclusivos. Nenhum movimento foi removido.",
                 "Ambiguidades lista casos para análise interna. Não distribuir a planilha fora da equipe autorizada.",
                 "Estornos candidatos agrupa chaves com ES ou E2. A contagem de VL e outros não comprova cancelamento.",

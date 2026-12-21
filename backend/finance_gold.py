@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 import duckdb
-from finance_audit import SOURCES, inventory, policy_views, prepare
+from finance_audit import INTERNAL_CODE, SOURCES, inventory, policy_views, prepare
 
 DEST = Path("/gold/financeiro.parquet")
 CAT = Path("/silver/nexus.duckdb")
@@ -88,8 +88,8 @@ def build():
         """)
         expected = db.sql("select count(*),sum(e5_valor) from m").fetchone()
         check = db.execute(
-            """select count(*),sum(valor),count(distinct rid),
-          countif(situacao='Incluído' and (tipo not in ('VL','BL') or motivo='CMP'
+            f"""select count(*),sum(valor),count(distinct rid),
+          countif(situacao='Incluído' and (codigo='{INTERNAL_CODE}' or tipo not in ('VL','BL') or motivo='CMP'
           or dias is null or dias<0 or valor<=0 or rota is null))
           from read_parquet(?)""",
             [str(tmp)],

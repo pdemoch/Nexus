@@ -448,3 +448,7 @@ Meta de venda mensal. Granularidade comercial pendente de validação. Partiçã
 | `zmt_metacx` | Meta em caixas | DECIMAL | 0 |
 | `zmt_metars` | Meta em reais | DECIMAL | 0 |
 | `data` | Data | DATE | 0 |
+
+### SI · Serviço de industrialização
+
+Definição da empresa confirmada em 21/12/2026 para D1_TP do 589. Integra os tipos operacionais do PMP. O cadastro de tipos é configurável na tabela genérica 02 do Protheus. Referência [TOTVS, manutenção de tipos de produto B1_TIPO](https://centraldeatendimento.totvs.com/hc/pt-br/articles/33203524325527-Cross-Segmento-Backoffice-Linha-Protheus-SIGAEST-Como-incluir-ou-alterar-tipo-de-produto-B1-TIPO).
