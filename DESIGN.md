@@ -28,3 +28,5 @@ PMR · 20/12/2026. Edge com teclado, consulta, seleção de compensação e prod
 PMR · Comparação em linha, curva mensal e barras horizontais ordenadas por prazo. Mouse ou foco exibe os detalhes junto ao ponto. Cliente e documento expandem abaixo da linha, com tabelas locais. Edge 1440 × 960, alternância dos três cenários, foco, Enter, Escape, consulta, filtros, cliente, documento e PMP verificados. Vazio e erro testados a 390 px com movimento reduzido. Axe sem violações nas sete verificações e detector Impeccable sem achados.
 
 21/12/2026 · PMR de caixa substitui a comparação no painel. Edge confirmou os seis pontos mensais sem rolagem horizontal nas larguras 1024, 1280, 1366 e 1440. Testados consulta, carregamento, foco, Enter, Escape, expansão, dicas de mês e regional, PMP, vazio e erro a 390 px com movimento reduzido. Axe e Impeccable sem ocorrências.
+
+PMR · Emissão do título ao lado do recebimento. Emissão da NF preservada como referência fiscal. Edge com consulta, expansão via teclado, Escape, dicas, estados vazio e erro e movimento reduzido. Axe e Impeccable sem ocorrências.

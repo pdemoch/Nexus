@@ -129,7 +129,7 @@ O financeiro define os tipos com peso e, separadamente, o recorte de registros. 
 Ponderar dias corridos entre emissão da nota e movimento pela soma dos valores elegíveis. Excluir antecipações para revisão. No PMP os itens de notas mistas estão separados na auditoria sem rateio e os pagamentos sem alocação permanecem pendentes. Não somar toda a nota nem atribuir o mesmo item a várias parcelas.
 
 ## PMR analítico
-A referência funcional é FinanceiroArena.tsx do Nexus original. Manter as exclusões da nova Gold para os três prazos. Para cada baixa incluída, usar como peso o valor recebido e como início a emissão fiscal. Os finais são respectivamente a data de caixa, o vencimento real e o vencimento original. Na ausência da data, excluir o peso só daquela métrica. Atraso em dias corridos é movimento menos vencimento real. Não ocultar antecipações no detalhe. Recebido por dia é uma estimativa baseada nos dias de calendário do intervalo solicitado, inclusive em mês parcial.
+A referência funcional é FinanceiroArena.tsx do Nexus original. Manter as exclusões da nova Gold para os três prazos. Para cada baixa incluída, usar como peso o valor recebido e como início a emissão do título SE1 (E1_EMISSAO). A emissão fiscal permanece obrigatória para validar a nota, sem substituir uma data de título ausente. Os finais são respectivamente a data de caixa, o vencimento real e o vencimento original. Na ausência da data, excluir o peso só daquela métrica. Atraso em dias corridos é movimento menos vencimento real. Não ocultar antecipações no detalhe. Recebido por dia é uma estimativa baseada nos dias de calendário do intervalo solicitado, inclusive em mês parcial.
 
 Agrupar pela razão social atual do 611, preservando códigos e lojas nos documentos. Consolidar status do 188 por CNPJ, com prioridade para inativo conforme referência original. Filtros múltiplos combinam alternativas da mesma dimensão e interseção entre dimensões. Exibir parcelas e baixas inclusive as desconsideradas. A aba de histórico abre o título inteiro fora dos limites do filtro e busca os itens no 595 por filial, série, NF, cliente, loja e emissão. Descrição pelo 152. Unitário calculado por d2_total dividido por d2_quant, sem divisão por zero. Valores de nota e título podem repetir por movimento. Não somar essas colunas. A exportação lista todos os movimentos filtrados e separa o peso elegível.
 
@@ -137,7 +137,7 @@ Verificações locais em 20/12/2026. Ponderação reconciliada nos três prazos 
 
 ### Base fiscal do PMR
 
-Como no Nexus original, o vínculo SE5 → SE1 → SF2 é obrigatório antes de oferecer busca, opções, ranking, histórico, simulações e Excel. Exigir movimento positivo datado e NF de saída identificada com emissão válida. Preservar na Gold o movimento sem vínculo fiscal para auditoria. Não transferir automaticamente ao PMP nem bloquear por nome ou série. O prazo realizado usa o valor de cada movimento elegível e os dias desde a emissão da nota. Preservar as regras de caixa e revisão definidas acima.
+Como no Nexus original, o vínculo SE5 → SE1 → SF2 é obrigatório antes de oferecer busca, opções, ranking, histórico, simulações e Excel. Exigir movimento positivo datado e NF de saída identificada com emissão válida. Preservar na Gold o movimento sem vínculo fiscal para auditoria. Não transferir automaticamente ao PMP nem bloquear por nome ou série. O prazo realizado usa o valor de cada movimento elegível e os dias desde a emissão do título até a baixa SE5 (E5_DATA). Preservar as regras de caixa e revisão definidas acima.
 
 ### PMR de caixa
 

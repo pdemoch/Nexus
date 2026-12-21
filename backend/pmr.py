@@ -103,10 +103,10 @@ def rate(col):
 
 
 STATS = f"""count(peso) movimentos,sum(peso) total,{rate("dias")} realizado,
-{rate("vencimento-emissao")} venc,{rate("contratado-emissao")} previsto"""
+{rate("vencimento-inicio_prazo")} venc,{rate("contratado-inicio_prazo")} previsto"""
 DETAIL = """select cliente,cnpj,codigo,loja,regional,segmento,status_cliente,gerente_nome,coordenador_nome,executivo_nome,
-filial,serie,coalesce(nf,documento) nota,parcela,emissao,valor_titulo,valor_nf,contratado,vencimento,dia,valor,peso,
-case when peso is not null then dias end realizado,vencimento-emissao venc,contratado-emissao previsto,
+filial,serie,coalesce(nf,documento) nota,parcela,emissao,titulo,valor_titulo,valor_nf,contratado,vencimento,dia,valor,peso,
+case when peso is not null then dias end realizado,vencimento-inicio_prazo venc,contratado-inicio_prazo previsto,
 dia-vencimento atraso,produtos,especie,tipo,motivo,situacao,sequencia"""
 
 
@@ -172,19 +172,21 @@ def prepare_base(db, p: Query, key=None):
         select * exclude(situacao,dias),{name} cliente,
         case when tipo in ('ES','E2') then 'Fora · estorno'
              when revisar then 'Fora · título com estorno ou carteira descontada'
-             when dias<0 then 'Fora · anterior à emissão'
+             when titulo is null then 'Fora · sem emissão do título'
+             when dia<titulo then 'Fora · anterior à emissão'
              when tipo in ('VL','BL') and motivo='CMP' then 'Fora · baixa por compensação'
              else 'Incluído' end common_rule,
         case when tipo in ('VL','BL') then common_rule else 'Fora · sem entrada de caixa' end cash_rule,
         case when chosen then common_rule else 'Fora · tipo desmarcado' end custom_rule,
         case when reversed_line then 'Fora · sequência estornada' else 'Incluído' end original_rule,
-        case when ?='original' then greatest(dias,0) else dias end dias,
-        dia-emissao raw_days
+        case when ?='original' then emissao else titulo end inicio_prazo,
+        case when ?='original' then greatest(dia-emissao,0) else dia-titulo end dias,
+        dia-titulo raw_days
         from selected)
         select *,case ? when 'original' then original_rule when 'cash' then cash_rule
              else custom_rule end situacao,
              case when situacao='Incluído' then valor end peso from decisions""",
-        [start, end, p.types, *args, p.mode, p.mode],
+        [start, end, p.types, *args, p.mode, p.mode, p.mode],
     )
     return start, end
 
@@ -245,7 +247,7 @@ def pmr(p: Query):
                 """select
               sum(valor*raw_days) filter(where cash_rule='Incluído')/nullif(sum(valor) filter(where cash_rule='Incluído'),0) cash,
               sum(valor*raw_days) filter(where custom_rule='Incluído')/nullif(sum(valor) filter(where custom_rule='Incluído'),0) custom,
-              sum(valor*greatest(raw_days,0)) filter(where original_rule='Incluído')/nullif(sum(valor) filter(where original_rule='Incluído'),0) original
+              sum(valor*greatest(dia-emissao,0)) filter(where original_rule='Incluído')/nullif(sum(valor) filter(where original_rule='Incluído'),0) original
               from base""",
                 [],
             )[0],
@@ -272,7 +274,7 @@ def title(p: Title):
             """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,
         case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
         else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
-        emissao,titulo,vencimento,contratado,coalesce(applied_days,dias) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
+        emissao,titulo,vencimento,contratado,coalesce(applied_days,dia-titulo) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
         cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from gold left join (select rid,situacao decisao,peso,dias applied_days from base) using(rid)
         where chave=? and rota='PMR' order by dia,sequencia,rid""",
             [q.start, q.end, p.key],

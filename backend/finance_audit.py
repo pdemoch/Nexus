@@ -115,7 +115,8 @@ def policy_views(db):
           when e5_valor is null or e5_valor<=0 or e5_data is null then 'Revisar data ou valor'
           when classe='Somente receber' then
             case when r.issued is null then 'Excluído do PMR sem emissão de NF'
-                 when e5_data<r.issued then 'Receber antecipado'
+                 when r.opened is null then 'Revisar emissão do título'
+                 when e5_data<r.opened then 'Receber antecipado'
                  else 'Candidato PMR' end
           when classe='Somente pagar' then
             case when p.items is null or p.nf_conflict then 'Revisar nota de entrada'

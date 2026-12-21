@@ -68,10 +68,10 @@ def build():
           with risco as (
             select distinct chave from base where tipo in ('ES','E2','V2') and chave is not null
           )
-          select b.*,t.produtos,risco.chave is not null revisar,dia-emissao dias,
+          select b.*,t.produtos,risco.chave is not null revisar,dia-(case when b.rota='PMR' then titulo else emissao end) dias,
             case when tratamento not in ('Candidato PMR','Candidato PMP') then tratamento
                  when risco.chave is not null then 'Revisar estorno ou carteira descontada'
-                 when emissao is null or dia<emissao then 'Revisar emissão'
+                 when emissao is null or dias is null or dias<0 then 'Revisar emissão'
                  else 'Incluído' end situacao
           from base b left join risco on b.chave=risco.chave
           left join tipos_nf t on b.rota=t.destino and b.filial=t.f2_filial and b.serie=t.f2_serie

@@ -113,14 +113,14 @@ function bindCharts(r){
  }
 }
 const listCols={cliente:'Razão social',codigos:'Códigos',segmentos:'Segmento',movimentos:'Baixas',total:'Recebido',...terms}
-const detailCols={nota:'NF / documento',parcela:'Parcela',dia:'Recebimento',valor:'Recebido',realizado:'Prazo',especie:'Espécie',produtos:'Tipos de produto',cnpj:'CNPJ',codigo:'Cliente',loja:'Loja',filial:'Filial',serie:'Série',emissao:'Emissão NF',valor_titulo:'Valor título',contratado:'Venc. contratual',vencimento:'Venc. real',venc:'Prazo real',previsto:'Prazo contratado',atraso:'Atraso (dias)',tipo:'Tipo',motivo:'Motivo E5',regional:'Regional',segmento:'Segmento',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
+const detailCols={nota:'NF / documento',parcela:'Parcela',titulo:'Emissão do título',dia:'Recebimento',valor:'Recebido',realizado:'Prazo',especie:'Espécie',produtos:'Tipos de produto',cnpj:'CNPJ',codigo:'Cliente',loja:'Loja',filial:'Filial',serie:'Série',emissao:'Emissão NF',valor_titulo:'Valor título',contratado:'Venc. contratual',vencimento:'Venc. real',venc:'Prazo real',previsto:'Prazo contratado',atraso:'Atraso (dias)',tipo:'Tipo',motivo:'Motivo E5',regional:'Regional',segmento:'Segmento',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
 function display(k,v){
  if(k==='produtos'&&v)return esc(v.split('|').map(t=>describe(k,t)).join(', '))
  if(labels[k])return esc(describe(k,v))
  if(k==='parcela'&&!v)return 'Única'
  if(v==null)return '—'
  if(['valor','total','valor_titulo','peso'].includes(k))return money(v)
- if(['emissao','dia','vencimento','contratado'].includes(k))return brDate(v)
+ if(['emissao','titulo','dia','vencimento','contratado'].includes(k))return brDate(v)
  return Object.hasOwn(terms,k)?measure(v):esc(v)
 }
 function expand(b){
@@ -185,7 +185,7 @@ async function detail(key,body,client){
   body.innerHTML='<h3>'+esc(r.nome)+' · '+esc(r.cnpj)+'</h3><p>Cliente '+esc(r.codigo)+' / '+esc(r.loja)+' · Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</p>'+
   '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · Contratual '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
   breakdown+
-  table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde NF','Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.situacao==='Fora do período'?x.situacao:x.peso!=null?'Recebido':'Sem entrada de caixa')]),'Movimentos do título')+
+  table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão do título','Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.situacao==='Fora do período'?x.situacao:x.peso!=null?'Recebido':'Sem entrada de caixa')]),'Movimentos do título')+
   '<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
   (products.length?table(['Item','Código','Descrição · 152','Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>')
 
@@ -203,7 +203,7 @@ async function render(){
   $('#pmrExcel').disabled=!s.movimentos
   content.innerHTML='<div class="pmrMetrics">'+Object.entries({realizado:'PMR de caixa',venc:terms.venc,previsto:terms.previsto}).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
    '<div><span>'+listCols.total+'</span><strong>'+money(s.total)+'</strong></div></div>'+
-   '<div class="line"><p>'+fmt(s.notas)+' NFs · '+fmt(s.movimentos)+' recebimentos · Gold '+when(r.updated*1000)+'</p><small>Dias corridos desde a emissão</small></div>'+
+   '<div class="line"><p>'+fmt(s.notas)+' NFs · '+fmt(s.movimentos)+' recebimentos · Gold '+when(r.updated*1000)+'</p><small>Dias corridos desde a emissão do título</small></div>'+
    (s.movimentos?'<div class="plots">'+chart('Prazo por mês',r.months,'months')+chart('Prazo por regional',r.regions.sort((a,b)=>b.realizado-a.realizado),'regions')+'</div><div id="pmrTip" hidden></div>'+
    ('<details><summary>Capital de giro estimado</summary><p>1 dia · '+money(impact)+' / 5 dias · '+money(impact*5)+' · Recebido dividido por '+s.days+' dias de calendário.</p></details>'):'')+
    '<div class="line"><h2>'+'Ranking por razão social'+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+

@@ -12,7 +12,8 @@ def check():
         db.read_parquet(str(DEST)).create_view("g")
         invalid = db.sql("""
             select count(*) from g where situacao='Incluído' and (
-                motivo='CMP' or tipo not in ('VL','BL') or emissao is null or dias<0
+                motivo='CMP' or tipo not in ('VL','BL') or emissao is null or dias is null or dias<0
+                or (rota='PMR' and dias is distinct from dia-titulo)
                 or chave in (select chave from g where tipo in ('E2','ES','V2') and chave is not null))
         """).fetchone()[0]
         if invalid:
@@ -20,7 +21,7 @@ def check():
         for route in ("PMR", "PMP"):
             result = finance(Finance(route=route))
             movements = db.execute(
-                """select valor,dia,emissao from g
+                """select valor,dia,case when rota='PMR' then titulo else emissao end from g
                 where rota=? and strftime(dia,'%Y-%m')=? and situacao='Incluído'""",
                 [route, result["month"]],
             ).fetchall()
@@ -65,7 +66,7 @@ def check_pmr():
         period = db.sql("""select strftime(max(dia),'%Y-%m') from gold
               where rota='PMR' and situacao='Incluído'""").fetchone()[0]
         sample = db.execute(
-            """select dia,emissao,vencimento,contratado,valor,chave
+            """select dia,titulo,vencimento,contratado,valor,chave
            from gold where rota='PMR' and situacao='Incluído'
            and strftime(dia,'%Y-%m')=?""",
             [period],
