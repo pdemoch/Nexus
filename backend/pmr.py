@@ -4,7 +4,6 @@ from calendar import monthrange
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import Literal
 
 import duckdb
 from fastapi import APIRouter, HTTPException
@@ -34,13 +33,10 @@ MONTH = r"^[1-9][0-9]{3}-(0[1-9]|1[012])$"
 
 
 class Query(BaseModel):
-    mode: Literal["cash", "custom", "original"] = "cash"
+    model_config = {"extra": "forbid"}
     start: str = Field(pattern=MONTH)
     end: str = Field(pattern=MONTH)
     filters: dict[str, list[str]] = Field(default_factory=dict, max_length=16)
-    types: list[str] = Field(
-        default_factory=lambda: ["VL", "BL"], min_length=1, max_length=40
-    )
     search: str = Field("", max_length=100)
     client: str | None = Field(None, max_length=512)
     sort: str = ""
@@ -161,32 +157,11 @@ def prepare_base(db, p: Query, key=None):
         where += " and chave=?"
         args.append(key)
     db.execute(
-        f"""create temp table base as with period_rows as (
-        select *, bool_or(tipo in ('ES','E2')) over (
-          partition by filial,serie,documento,coalesce(parcela,''),especie,codigo,loja,sequencia
-        ) and tipo <> 'VL' reversed_line
-        from gold where rota='PMR' and dia between ? and ?
-    ), selected as (
-        select *, list_contains(?::varchar[],tipo) chosen from period_rows where {where}
-    ), decisions as (
-        select * exclude(situacao,dias),{name} cliente,
-        case when tipo in ('ES','E2') then 'Fora · estorno'
-             when revisar then 'Fora · título com estorno ou carteira descontada'
-             when titulo is null then 'Fora · sem emissão do título'
-             when dia<titulo then 'Fora · anterior à emissão'
-             when tipo in ('VL','BL') and motivo='CMP' then 'Fora · baixa por compensação'
-             else 'Incluído' end common_rule,
-        case when tipo in ('VL','BL') then common_rule else 'Fora · sem entrada de caixa' end cash_rule,
-        case when chosen then common_rule else 'Fora · tipo desmarcado' end custom_rule,
-        case when reversed_line then 'Fora · sequência estornada' else 'Incluído' end original_rule,
-        case when ?='original' then emissao else titulo end inicio_prazo,
-        case when ?='original' then greatest(dia-emissao,0) else dia-titulo end dias,
-        dia-titulo raw_days
-        from selected)
-        select *,case ? when 'original' then original_rule when 'cash' then cash_rule
-             else custom_rule end situacao,
-             case when situacao='Incluído' then valor end peso from decisions""",
-        [start, end, p.types, *args, p.mode, p.mode, p.mode],
+        f"""create temp table base as
+        select *,{name} cliente,titulo inicio_prazo,
+               case when situacao='Incluído' then valor end peso
+        from gold where {where}""",
+        args,
     )
     return start, end
 
@@ -195,9 +170,8 @@ def prepare_base(db, p: Query, key=None):
 def pmr(p: Query):
     with connection() as db:
         start, end = prepare_base(db, p)
-        if p.mode == "cash":
-            # O histórico do título continua consultando a Gold completa.
-            db.execute("delete from base where peso is null")
+        # A consulta do título preserva o histórico completo.
+        db.execute("delete from base where peso is null")
         if p.excel:
             return export(db)
         summary = rows(
@@ -242,15 +216,6 @@ def pmr(p: Query):
         )
         return {
             **groups,
-            "comparison": rows(
-                db,
-                """select
-              sum(valor*raw_days) filter(where cash_rule='Incluído')/nullif(sum(valor) filter(where cash_rule='Incluído'),0) cash,
-              sum(valor*raw_days) filter(where custom_rule='Incluído')/nullif(sum(valor) filter(where custom_rule='Incluído'),0) custom,
-              sum(valor*greatest(dia-emissao,0)) filter(where original_rule='Incluído')/nullif(sum(valor) filter(where original_rule='Incluído'),0) original
-              from base""",
-                [],
-            )[0],
             "summary": summary,
             "items": items[:25],
             "more": len(items) > 25,

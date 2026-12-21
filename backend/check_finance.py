@@ -76,12 +76,8 @@ def check_pmr():
         not row["movimentos"] or not row["total"] for row in result["items"]
     ):
         raise ValueError("PMR de caixa com linhas sem recebimento")
-    for mode in ("cash", "custom", "original"):
-        trial = pmr(
-            Query(start=period, end=period, mode=mode, types=["VL", "BL", "CP", "DC"])
-        )
-        if trial["comparison"][mode] != trial["summary"]["realizado"]:
-            raise ValueError(mode)
+    if "comparison" in result or {"mode","types"} & Query.model_fields.keys():
+        raise ValueError("O PMR não deve oferecer cenários alternativos")
     for group in ("months", "regions"):
         if sum(r["total"] for r in result[group]) != result["summary"]["total"]:
             raise ValueError(group)

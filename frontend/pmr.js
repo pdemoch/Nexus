@@ -28,7 +28,7 @@ function defaults(){
 function apply(){
  const start=$('#pmrFrom').value,end=$('#pmrTo').value
  if(!start||!end||end<start){$('#pmrApplied').textContent='Confira o intervalo de meses.';return}
- params={start,end,mode:'cash',search:$('#pmrSearch').value.trim()}
+ params={start,end,search:$('#pmrSearch').value.trim()}
  index=0;order='';descending=true
  render()
 }
@@ -59,7 +59,7 @@ async function exportSheet(e,client){
   const res=await fetch('/api/engineering/pmr',{method:'POST',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:JSON.stringify({...params,client,excel:true})})
   if(!res.ok)throw Error()
   const a=document.createElement('a')
-  a.download='PMR-Caixa-'+params.start+'-'+params.end+'.xlsx'
+  a.download='PMR-'+params.start+'-'+params.end+'.xlsx'
   a.href=URL.createObjectURL(await res.blob())
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
@@ -201,7 +201,7 @@ async function render(){
   if(token!==serial)return
   const s=r.summary,impact=s.total/s.days
   $('#pmrExcel').disabled=!s.movimentos
-  content.innerHTML='<div class="pmrMetrics">'+Object.entries({realizado:'PMR de caixa',venc:terms.venc,previsto:terms.previsto}).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
+  content.innerHTML='<div class="pmrMetrics">'+Object.entries({realizado:'PMR',venc:terms.venc,previsto:terms.previsto}).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
    '<div><span>'+listCols.total+'</span><strong>'+money(s.total)+'</strong></div></div>'+
    '<div class="line"><p>'+fmt(s.notas)+' NFs · '+fmt(s.movimentos)+' recebimentos · Gold '+when(r.updated*1000)+'</p><small>Dias corridos desde a emissão do título</small></div>'+
    (s.movimentos?'<div class="plots">'+chart('Prazo por mês',r.months,'months')+chart('Prazo por regional',r.regions.sort((a,b)=>b.realizado-a.realizado),'regions')+'</div><div id="pmrTip" hidden></div>'+

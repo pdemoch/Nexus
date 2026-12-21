@@ -30,3 +30,5 @@ PMR · Comparação em linha, curva mensal e barras horizontais ordenadas por pr
 21/12/2026 · PMR de caixa substitui a comparação no painel. Edge confirmou os seis pontos mensais sem rolagem horizontal nas larguras 1024, 1280, 1366 e 1440. Testados consulta, carregamento, foco, Enter, Escape, expansão, dicas de mês e regional, PMP, vazio e erro a 390 px com movimento reduzido. Axe e Impeccable sem ocorrências.
 
 PMR · Emissão do título ao lado do recebimento. Emissão da NF preservada como referência fiscal. Edge com consulta, expansão via teclado, Escape, dicas, estados vazio e erro e movimento reduzido. Axe e Impeccable sem ocorrências.
+
+21/12/2026 · Indicador único identificado como PMR. Edge e axe verificados no painel, linhas expandidas, teclado, PMP, estado vazio e erro com movimento reduzido. Detector Impeccable sem ocorrências.

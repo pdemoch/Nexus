@@ -38,4 +38,4 @@ Em [Financeiro](http://localhost:5174/#financeiro), escolha o PMR e aplique os f
 
 Em Critérios e filtros, marque os tipos que terão peso. Use os grupos abaixo para restringir os registros e clique em Gerar PMR. Restaurar caixa seleciona VL e BL. Tipos adicionais geram uma simulação. As descrições editadas ficam apenas no navegador. O tipo de produto seleciona a nota inteira quando algum item corresponde.
 
-Escolha os meses e, se desejar, pesquise um cliente ou documento. O PMR e o Excel mostram somente entradas elegíveis de caixa. Abra a linha do cliente e depois a nota para conferir a movimentação completa e os itens. Passe o mouse ou use Tab sobre os gráficos.
+Escolha os meses e, se desejar, pesquise um cliente ou documento. O PMR usa exclusivamente a média dos dias da emissão do título até a baixa, ponderada pelo valor recebido. O painel e o Excel usam a mesma regra, sem seleção de cenários. Abra a linha do cliente e depois a nota para conferir a movimentação completa e os itens. Passe o mouse ou use Tab sobre os gráficos.
