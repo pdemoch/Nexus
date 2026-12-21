@@ -37,3 +37,5 @@ Abra [Financeiro](http://localhost:5174/#financeiro) para consultar a prévia de
 Em [Financeiro](http://localhost:5174/#financeiro), escolha o PMR e aplique os filtros. Selecione a razão social e depois o documento para consultar baixas e itens. O Excel exporta o recorte aplicado. A coluna peso contém o valor incluído no PMR. Após atualizar esta versão, recrie também o serviço gold para publicar os novos campos antes de abrir o painel.
 
 Em Critérios e filtros, marque os tipos que terão peso. Use os grupos abaixo para restringir os registros e clique em Gerar PMR. Restaurar caixa seleciona VL e BL. Tipos adicionais geram uma simulação. As descrições editadas ficam apenas no navegador. O tipo de produto seleciona a nota inteira quando algum item corresponde.
+
+Selecione Financeiro, Liquidação ou Original para comparar o PMR no mesmo recorte. Passe o mouse ou use Tab sobre mês e regional. Abra o cliente e depois o documento na própria tabela. Clique novamente para recolher. O Excel do cliente respeita o cenário selecionado.

@@ -138,3 +138,7 @@ Verificações locais em 20/12/2026. Ponderação reconciliada nos três prazos 
 ### Base fiscal do PMR
 
 Como no Nexus original, o vínculo SE5 → SE1 → SF2 é obrigatório antes de oferecer busca, opções, ranking, histórico, simulações e Excel. Exigir movimento positivo datado e NF de saída identificada com emissão válida. Preservar na Gold o movimento sem vínculo fiscal para auditoria. Não transferir automaticamente ao PMP nem bloquear por nome ou série. O prazo realizado usa o valor de cada movimento elegível e os dias desde a emissão da nota. Preservar as regras de caixa e revisão definidas acima.
+
+### Comparação do PMR
+
+Os três cenários usam a mesma base fiscal e o mesmo período de movimento. Financeiro considera VL e BL elegíveis. Liquidação começa com VL, BL, CP e DC e permite editar os tipos. Ambos mantêm a revisão por título. Original simula as regras históricas na Gold atual, usa todos os tipos positivos, limita prazos realizados negativos a zero e exclui sequências estornadas no período preservando VL. A chave usa o código de cliente da Gold. A simulação não comprova igualdade com outra base de produção. Somente Financeiro apresenta a estimativa de capital de giro. Cada cenário alimenta os gráficos, ranking, decisões por movimento e exportações.

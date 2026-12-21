@@ -2,7 +2,9 @@
 const fields={produtos:'Tipo de produto',filial:'Filial',especie:'Espécie do título',tipo:'Tipo de movimento',regional:'Regional',segmento:'Segmento',status_cliente:'Status',motivo:'Motivo E5',canal:'Canal',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
 const terms={realizado:'Recebimento',venc:'Vencimento real',previsto:'Contratual'}
 const content=$('#pmrResults'),form=$('#pmrFilters')
-let params,client=null,index=0,order='',descending=true,saved,loaded=false
+let params,index=0,order='',descending=true,loaded=false
+const modes={cash:'Financeiro',custom:'Liquidação',original:'Original'}
+const liquidation=['VL','BL','CP','DC']
 const period=d=>d.toISOString().slice(0,7)
 const cash=['VL','BL']
 const labels={
@@ -19,8 +21,8 @@ function describe(k,v){
 function criteria(opts){
  const root=$('#pmrDims')
  const choices=[...new Set([...cash,...opts.tipo])].filter(t=>!['ES','E2','V2','Sem cadastro'].includes(t))
- const check=(k,value)=>'<label><input type="checkbox" name="'+k+'" value="'+esc(value)+'" '+(k==='weight'&&cash.includes(value)?'checked':'')+'><span>'+esc(describe(k==='weight'?'tipo':k,value))+'</span></label>'
- root.innerHTML='<section class="rules"><h2>Quais movimentos entram na média?</h2><p>O valor da baixa na data recebida representa o caixa. Marque outros tipos para simular uma média com lançamentos adicionais. Movimentos desmarcados continuam no detalhe.</p><div class="weights">'+choices.map(t=>check('weight',t)).join('')+'</div><button type="button" id="cashOnly">Restaurar caixa</button> <button type="button" id="allWeights">Marcar todos disponíveis</button><p>Títulos com ES, E2 ou V2 ficam em revisão. Exigimos valor positivo e emissão de NF até a data do movimento.</p><h2>Quais registros analisar?</h2><p>Deixe um grupo vazio para ver todos. Tipo de produto seleciona a nota inteira se qualquer item corresponder. Cada movimento conta uma vez.</p></section>'+
+ const check=(k,value)=>'<label><input type="checkbox" name="'+k+'" value="'+esc(value)+'" '+(k==='weight'&&liquidation.includes(value)?'checked':'')+'><span>'+esc(describe(k==='weight'?'tipo':k,value))+'</span></label>'
+ root.innerHTML='<section class="rules"><h2>Quais movimentos entram em Liquidação?</h2><p>O valor da baixa na data recebida representa o caixa. Marque outros tipos para simular uma média com lançamentos adicionais. Movimentos desmarcados continuam no detalhe.</p><div class="weights">'+choices.map(t=>check('weight',t)).join('')+'</div><button type="button" id="cashOnly">Restaurar caixa</button> <button type="button" id="allWeights">Marcar todos disponíveis</button><p>Em Financeiro e Liquidação, títulos com ES, E2 ou V2 ficam em revisão. Exigimos valor positivo e emissão de NF até a data do movimento.</p><h2>Quais registros analisar?</h2><p>Deixe um grupo vazio para ver todos. Tipo de produto seleciona a nota inteira se qualquer item corresponder. Cada movimento conta uma vez.</p></section>'+
  Object.entries(fields).map(([k,v])=>'<fieldset><legend>'+v+'</legend><div>'+opts[k].map(value=>check(k,value)).join('')+'</div></fieldset>').join('')+
  '<details class="rules"><summary>Editar descrições neste navegador</summary><div class="weights">'+Object.keys(labels).flatMap(k=>opts[k].filter(v=>v!=='Sem cadastro').map(v=>'<label>'+fields[k]+' · '+esc(v)+'<input type="text" maxlength="70" data-key="'+k+'" data-code="'+esc(v)+'" placeholder="'+esc(labels[k][v]||'Descrição pendente')+'" value="'+esc(localStorage.getItem('pmr.label.'+k+'.'+v)||'')+'"></label>')).join('')+'</div></details><button class="rules">Gerar PMR</button>'
  for(const el of all('#pmrDims [data-key]'))el.onchange=()=>{
@@ -41,23 +43,23 @@ function defaults(){
  $('#pmrFrom').value=back(6)
  $('#pmrTo').value=back(1)
  $('#pmrSearch').value=''
- all('#pmrDims input[type=checkbox]').forEach(e=>e.checked=e.name==='weight'&&cash.includes(e.value))
+ all('#pmrDims input[type=checkbox]').forEach(e=>e.checked=e.name==='weight'&&liquidation.includes(e.value))
 }
 function apply(){
  const start=$('#pmrFrom').value,end=$('#pmrTo').value
  if(!start||!end||end<start){$('#pmrApplied').textContent='Confira o intervalo de meses.';return}
  const filters={}
  for(const e of all('#pmrDims input:checked'))(filters[e.name]??=[]).push(e.value)
- const types=loaded?(filters.weight||[]):cash
+ const types=loaded?(filters.weight||[]):[...liquidation]
  delete filters.weight
  if(!types.length){$('#pmrApplied').textContent='Escolha ao menos um tipo para a média.';$('#pmrExpand').focus();return}
  if(!$('#pmrDims').hidden)$('#pmrExpand').click()
- params={start,end,filters,types,search:$('#pmrSearch').value.trim()}
- client=null;index=0;order='';descending=true
+ params={start,end,filters,types,mode:params&&[...types].sort().join()!==[...params.types].sort().join()?'custom':params?.mode||'cash',search:$('#pmrSearch').value.trim()}
+ index=0;order='';descending=true
  render()
 }
 function rangeText(){
- return [params.types.some(t=>!cash.includes(t))?'Simulação · pode incluir valores sem caixa':'PMR de caixa',params.types.join(' + '),brDate(params.start)+' a '+brDate(params.end),params.search,...Object.entries(params.filters).map(([k,v])=>fields[k]+' · '+v.map(t=>describe(k,t)).join(', '))].filter(Boolean).join('   /   ')
+ return [modes[params.mode],params.mode==='custom'?params.types.join(' + '):'',brDate(params.start)+' a '+brDate(params.end),params.search,...Object.entries(params.filters).map(([k,v])=>fields[k]+' · '+v.map(t=>describe(k,t)).join(', '))].filter(Boolean).join('   /   ')
 }
 let lookupTimer
 $('#pmrSearch').oninput=()=>{
@@ -73,13 +75,14 @@ $('#pmrSearch').oninput=()=>{
  },320)
 }
 form.onsubmit=e=>{e.preventDefault();apply()}
-form.onreset=e=>{e.preventDefault();defaults();apply()}
+form.onreset=e=>{e.preventDefault();params=null;defaults();apply()}
 $('#pmrExpand').onclick=()=>{
  const dims=$('#pmrDims')
  dims.hidden=!dims.hidden
  $('#pmrExpand').setAttribute('aria-expanded',!dims.hidden)
 }
-$('#pmrExcel').onclick=async e=>{
+$('#pmrExcel').onclick=e=>exportSheet(e,null)
+async function exportSheet(e,client){
  const b=e.currentTarget
  b.disabled=true
  b.textContent='Gerando…'
@@ -87,7 +90,7 @@ $('#pmrExcel').onclick=async e=>{
   const res=await fetch('/api/engineering/pmr',{method:'POST',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:JSON.stringify({...params,client,excel:true})})
   if(!res.ok)throw Error()
   const a=document.createElement('a')
-  a.download='PMR-'+params.start+'-'+params.end+'.xlsx'
+  a.download='PMR-'+modes[params.mode]+'-'+params.start+'-'+params.end+'.xlsx'
   a.href=URL.createObjectURL(await res.blob())
   a.click()
   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
@@ -99,29 +102,49 @@ function measure(v){
 }
 function chart(title,groups,key){
  if(!groups.length)return ''
- const width=Math.max(450,groups.length*(key==='months'?69:51)),step=width/groups.length
- const max=Math.max(1,...groups.map(g=>Number(g.total)))
- const values=groups.flatMap(g=>Object.keys(terms).map(k=>g[k])).filter(v=>v!=null)
- const min=Math.min(0,...values),peak=Math.max(1,...values)
- const x=i=>(i+.5)*step,y=v=>184-154*(v-min)/(peak-min)
+ const monthly=key==='months'
+ const name=g=>monthly?brDate(g.grupo):g.grupo
+ const peak=Math.max(1,...groups.map(g=>g.realizado))
+ const width=Math.max(420,groups.length*75)
+ const step=width/groups.length
+ const floor=Math.max(0,Math.min(...groups.map(g=>g.realizado))-3)
+ const points=groups.map((g,i)=>[(i+.5)*step,166-132*(g.realizado-floor)/(peak-floor+2)])
+ const path=points.map(([x,y],i)=>i?'C'+(x-step/2)+' '+points[i-1][1]+' '+(x-step/2)+' '+y+' '+x+' '+y:'M'+x+' '+y).join(' ')
+ const line=monthly?'<svg aria-hidden="true" viewBox="0 0 '+width+' 184" preserveAspectRatio="none"><defs><linearGradient id="pmrFade" x2="0" y2="1"><stop stop-color="#62ead1" stop-opacity=".32"/><stop offset="1" stop-color="#62ead1" stop-opacity="0"/></linearGradient></defs>'+
+ [35,105,174].map(y=>'<path d="M0 '+y+'H'+width+'" stroke="#234251"/>').join('')+
+ '<path d="'+path+'V184H'+step/2+'Z" fill="url(#pmrFade)"/><path d="'+path+'" stroke="#74f7d7" stroke-width="3" fill="none"/>'+
+ points.map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="4" fill="#74f7d7"/>').join('')+'</svg>':''
  const bars=groups.map((g,i)=>{
-  const h=Number(g.total)*152/max
-  return '<rect x="'+(x(i)-18)+'" y="'+(184-h)+'" width="36" height="'+h+'" rx="5" fill="url(#bar'+key+')"/>'
+  const info=[name(g),money(g.total),...Object.entries(terms).map(([k,v])=>v+' '+days(g[k]))].join(', ')
+  return '<button aria-label="'+esc(info)+'" data-'+key+'="'+i+'"><span>'+esc(name(g))+'</span>'+
+  (monthly?'':'<i><u style="width:'+100*g.realizado/peak+'%"></u></i>')+
+  '<b style="top:'+points[i][1]/184*180+'px">'+fmt(+g.realizado.toFixed(1))+' d</b></button>'
  }).join('')
- const lines=Object.keys(terms).map((k,n)=>{
-  let points='',dots=''
-  groups.forEach((g,i)=>{
-   if(g[k]==null)return
-   points+=(i&&groups[i-1][k]!=null?'L':'M')+x(i)+' '+y(g[k])+' '
-   dots+='<circle cx="'+x(i)+'" cy="'+y(g[k])+'" r="4"/>'
+ return '<article class="plot"><h2>'+title+'</h2><div class="plotScroll"><div class="'+(monthly?'trend':'regions')+'" style="'+(monthly?'min-width:'+width+'px':'')+'">'+line+bars+'</div></div></article>'
+}
+function bindCharts(r){
+ const tip=$('#pmrTip')
+ for(const key of ['months','regions']){
+  all('[data-'+key+']').forEach((button,i)=>{
+   const g=r[key][i]
+   const hide=()=>tip.hidden=true
+   const show=e=>{
+    tip.innerHTML='<strong>'+esc(key==='months'?brDate(g.grupo):g.grupo)+'</strong>'+
+    Object.entries(terms).map(([k,v])=>'<div>'+v+'<b>'+days(g[k])+'</b></div>').join('')+
+    '<div>'+fmt(g.movimentos)+' mov.<b>'+money(g.total)+'</b></div>'
+    tip.hidden=false
+    const rect=button.getBoundingClientRect(),x=e.clientX||rect.left,y=e.clientY||rect.top
+    tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-8,x+16))+'px'
+    tip.style.top=Math.max(4,y+tip.offsetHeight+18>innerHeight?y-tip.offsetHeight-10:y+14)+'px'
+   }
+   button.onpointermove=button.onpointerenter=button.onfocus=button.onclick=show
+   button.onpointerleave=button.onblur=hide
+   button.onkeydown=e=>{if(e.key==='Escape')hide()}
   })
-  return '<g class="curve c'+n+'"><path d="'+points+'" fill="none"/>'+dots+'</g>'
- }).join('')
- return '<article class="plot"><h2>'+title+'</h2><div class="plotScroll"><div style="min-width:'+width+'px"><div class="line scale"><span>'+money(max)+'</span><span>'+days(peak)+'</span></div><svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 '+width+' 195"><defs><linearGradient id="bar'+key+'" x2="0" y2="1"><stop stop-color="#348699"/><stop offset="1" stop-color="#163449"/></linearGradient></defs>'+
- [30,81,132,184].map(v=>'<path stroke="#263b50" d="M0 '+v+'H'+width+'"/>').join('')+bars+lines+'</svg><div class="line scale"><span>R$ 0</span><span>'+days(min)+'</span></div><div class="plotLabels">'+groups.map((g,i)=>'<button data-'+key+'="'+i+'">'+esc(key==='months'?brDate(g.grupo):g.grupo)+'</button>').join('')+'</div></div></div><p id="read'+key+'"></p></article>'
+ }
 }
 const listCols={cliente:'Razão social',codigos:'Códigos',segmentos:'Segmento',movimentos:'Baixas',total:'Recebido',...terms}
-const detailCols={nota:'NF / documento',parcela:'Parcela',dia:'Movimento',valor:'Valor E5',peso:'Recebido incluído',realizado:'Prazo',situacao:'Decisão na média',especie:'Espécie',produtos:'Tipos de produto',cnpj:'CNPJ',codigo:'Cliente',loja:'Loja',filial:'Filial',serie:'Série',emissao:'Emissão NF',valor_titulo:'Valor título',contratado:'Venc. contratual',vencimento:'Venc. real',venc:'Prazo real',previsto:'Prazo contratado',atraso:'Atraso (dias)',tipo:'Tipo',motivo:'Motivo E5',regional:'Regional',segmento:'Segmento',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
+const detailCols={nota:'NF / documento',parcela:'Parcela',dia:'Movimento',valor:'Valor E5',peso:'Peso na média',realizado:'Prazo',situacao:'Decisão na média',especie:'Espécie',produtos:'Tipos de produto',cnpj:'CNPJ',codigo:'Cliente',loja:'Loja',filial:'Filial',serie:'Série',emissao:'Emissão NF',valor_titulo:'Valor título',contratado:'Venc. contratual',vencimento:'Venc. real',venc:'Prazo real',previsto:'Prazo contratado',atraso:'Atraso (dias)',tipo:'Tipo',motivo:'Motivo E5',regional:'Regional',segmento:'Segmento',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
 function display(k,v){
  if(k==='produtos'&&v)return esc(v.split('|').map(t=>describe(k,t)).join(', '))
  if(labels[k])return esc(describe(k,v))
@@ -131,19 +154,54 @@ function display(k,v){
  if(['emissao','dia','vencimento','contratado'].includes(k))return brDate(v)
  return Object.hasOwn(terms,k)?measure(v):esc(v)
 }
-function grid(items){
- const cols=client?detailCols:listCols
- const heads=Object.entries(cols).map(([k,v])=>'<button data-pmrsort="'+k+'">'+v+(k===order?(descending?' ↓':' ↑'):' ↕')+'</button>')
- return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" data-openpmr="'+i+'">'+esc(r[k])+' ↗</button>')),client?'Movimentos':'Clientes')
+function expand(b){
+ const row=b.closest('tr')
+ if(b.getAttribute('aria-expanded')==='true'){
+  b.setAttribute('aria-expanded','false')
+  row.nextElementSibling.remove()
+  return
+ }
+ b.setAttribute('aria-expanded','true')
+ const tr=document.createElement('tr'),cell=tr.insertCell(),body=document.createElement('div')
+ tr.className='expanded'
+ cell.colSpan=row.cells.length
+ body.className='inset'
+ cell.append(body)
+ row.after(tr)
+ body.onkeydown=e=>{
+  if(e.key==='Escape'){e.stopPropagation();expand(b);b.focus()}
+ }
+ return body
 }
-async function detail(key){
- const dialog=$('#titleDialog'),body=$('#titleHistory')
- dialog.dataset.selected=key
- dialog.showModal()
+async function movements(body,client,page=0,sort='',desc=true){
+ body.innerHTML='<p role="status">Buscando movimentos…</p>'
+ try{
+  const r=await api('pmr',{...params,client,page,sort,desc})
+  if(!body.isConnected)return
+  body.innerHTML='<h3>'+esc(client)+' · '+fmt(r.summary.registros)+' movimentos</h3><button data-export>↓ Excel do cliente</button>'+grid(r.items,true,sort,desc)+
+   '<div class="line"><button data-prev>Anterior</button><span>Página '+(page+1)+'</span><button data-next>Próxima</button></div>'
+  body.querySelector('[data-export]').onclick=e=>exportSheet(e,client)
+  const prev=body.querySelector('[data-prev]'),next=body.querySelector('[data-next]')
+  prev.disabled=!page;next.disabled=!r.more
+  prev.onclick=()=>movements(body,client,page-1,sort,desc)
+  next.onclick=()=>movements(body,client,page+1,sort,desc)
+  body.querySelectorAll('[data-pmrsort]').forEach(b=>b.onclick=()=>movements(body,client,0,b.dataset.pmrsort,b.dataset.pmrsort===sort?!desc:true))
+  body.querySelectorAll('[data-openpmr]').forEach(b=>b.onclick=()=>{
+   const region=expand(b)
+   if(region)detail(r.items[+b.dataset.openpmr].chave,region,client)
+  })
+ }catch{body.innerHTML='<p role="alert">Falha ao buscar movimentos. Reabra a linha para tentar novamente.</p>'}
+}
+function grid(items,client=false,sorted=order,down=descending){
+ const cols=client?detailCols:listCols
+ const heads=Object.entries(cols).map(([k,v])=>'<button data-pmrsort="'+k+'">'+v+(k===sorted?(down?' ↓':' ↑'):' ↕')+'</button>')
+ return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" aria-expanded="false" data-openpmr="'+i+'">'+esc(r[k])+'</button>')),client?'Movimentos':'Clientes')
+}
+async function detail(key,body,client){
  body.textContent='Consultando nota e baixas…'
  try{
   const {history:h,products}=await api('pmr/title',{key,query:{...params,client}})
-  if(dialog.dataset.selected!==key)return
+  if(!body.isConnected)return
   const r=h[0]
   const sum=rows=>rows.reduce((a,x)=>a+Math.round(Number(x.valor)*100),0)/100
   const vl=sum(h.filter(x=>cash.includes(x.tipo)&&x.motivo!=='CMP'))
@@ -161,7 +219,7 @@ async function detail(key){
   table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Peso na média','Dias desde NF','Decisão na média'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.situacao)]),'Movimentos do título')+
   '<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
   (products.length?table(['Item','Código','Descrição · 152','Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>')
-  dialog.scrollTop=0
+
  }catch{body.textContent='Não foi possível abrir o documento.'}
 }
 async function render(){
@@ -176,46 +234,37 @@ async function render(){
    criteria(opts)
    loaded=true
   }
-  const r=await api('pmr',{...params,client,page:index,sort:order,desc:descending})
+  const r=await api('pmr',{...params,page:index,sort:order,desc:descending})
   if(token!==serial)return
-  const s=r.summary,impact=s.total/s.days,simulation=params.types.some(t=>!cash.includes(t))
+  const s=r.summary,impact=s.total/s.days,simulation=params.mode!=='cash'
   terms.realizado=simulation?'Prazo simulado':'Recebimento'
   listCols.realizado=terms.realizado
   listCols.total=simulation?'Base simulada':'Recebido'
   detailCols.peso='Peso na média'
   $('#pmrExcel').disabled=!s.registros
-  content.innerHTML=(client?'<button class="link" id="pmrBack">← Todos os clientes</button><h2>'+esc(client)+'</h2>':'')+
-   '<div class="pmrMetrics">'+Object.entries(terms).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
+  content.innerHTML='<div class="pmrModes" role="group" aria-label="Cenário de cálculo">'+Object.entries(modes).map(([k,v])=>'<button data-mode="'+k+'" aria-pressed="'+(params.mode===k)+'">'+v+'<strong>'+days(r.comparison[k])+'</strong></button>').join('')+'</div>'+
+   '<p class="policy">'+({cash:'Entradas de caixa · VL e BL',custom:'Simulação de liquidação · '+esc(params.types.map(t=>describe('tipo',t)).join(', ')),original:'Simulação das regras históricas sobre a base fiscal atual · inclui movimentos sem caixa e limita prazos negativos a zero.'})[params.mode]+'</p>'+
+   '<div class="pmrMetrics">'+Object.entries({delta:'Diferença vs. contrato',venc:terms.venc,previsto:terms.previsto}).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(k==='delta'?(s.previsto==null||s.realizado==null?null:s.realizado-s.previsto):s[k])+'</strong></div>').join('')+
    '<div><span>'+listCols.total+'</span><strong>'+money(s.total)+'</strong></div></div>'+
    '<div class="line"><p>'+fmt(s.notas)+' NFs · '+fmt(s.movimentos)+' lançamentos incluídos · '+fmt(s.registros)+' movimentos · Gold '+when(r.updated*1000)+'</p><small>Prévia · dias corridos</small></div>'+
    '<details><summary>Critérios e exclusões</summary><p>Médias desde a emissão da NF, ponderadas pelo valor de cada movimento incluído. Vencimento real usa a data ajustada do título e contratual usa a original. Consideramos apenas vínculos únicos. Status atual consolidado por CNPJ, com prioridade para inativo.</p>'+table(['Decisão na média','Movimentos'],r.reasons.map(x=>[esc(x.situacao),fmt(x.n)]),'Critérios')+'</details>'+
-   (s.movimentos?(simulation?'<p>Simulação com tipos adicionais. A soma pode incluir lançamentos sem entrada de dinheiro.</p>':'<div class="impact">Capital de giro estimado · 1 dia <b>'+money(impact)+'</b> · 5 dias <b>'+money(impact*5)+'</b><p>Recebido dividido por '+s.days+' dias de calendário. Meses parciais podem reduzir a estimativa.</p></div>')+
-   '<div class="series"><span>▮ '+listCols.total+' em R$</span>'+Object.values(terms).map((v,i)=>'<span class="c'+i+'">● '+v+' (dias)</span>').join('')+'</div><div class="plots">'+chart('Evolução mensal',r.months,'months')+chart('Por regional',r.regions,'regions')+'</div>':'')+
-   '<div class="line"><h2>'+(client?'Notas e baixas':'Ranking por razão social')+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+
+   (s.movimentos?'<div class="plots">'+chart('Prazo por mês',r.months,'months')+chart('Prazo por regional',r.regions.sort((a,b)=>b.realizado-a.realizado),'regions')+'</div><div id="pmrTip" hidden></div>'+
+   (simulation?'':'<details><summary>Capital de giro estimado</summary><p>1 dia · '+money(impact)+' / 5 dias · '+money(impact*5)+' · Recebido dividido por '+s.days+' dias de calendário.</p></details>'):'')+
+   '<div class="line"><h2>'+'Ranking por razão social'+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+
    (r.items.length?grid(r.items):'<p role="status">Sem movimentos para os filtros selecionados.</p>')+
    '<div class="line"><button id="pPrev">← Anterior</button><span>Página '+(index+1)+'</span><button id="pNext">Próxima →</button></div>'
-  for(const key of ['months','regions']){
-   const buttons=all('[data-'+key+']')
-   buttons.forEach((b,i)=>{
-    b.onfocus=b.onmouseenter=b.onclick=()=>{
-     const g=r[key][i]
-     $('#read'+key).textContent=(key==='months'?brDate(g.grupo):g.grupo)+' · '+money(g.total)+' · '+Object.keys(terms).map(k=>days(g[k])).join(' / ')
-     buttons.forEach(x=>x.setAttribute('aria-pressed',x===b))
-    }
+  if(s.movimentos)bindCharts(r)
+  all('[data-mode]').forEach(b=>b.onclick=()=>{
+   params.mode=b.dataset.mode;index=0
+   render().then(()=>content.querySelector('[aria-pressed=true]')?.focus({preventScroll:true}))
+  })
+  const again=()=>{
+   const before=content.querySelector('[data-pmrsort]').getBoundingClientRect().top
+   render().then(()=>{
+    const header=content.querySelector('[data-pmrsort]')
+    if(header)window.scrollBy(0,header.getBoundingClientRect().top-before)
    })
-   if(buttons.length){
-    const svg=buttons[0].closest('article').querySelector('svg')
-    const choose=e=>{
-      const bounds=svg.getBoundingClientRect()
-      const pos=Math.floor((e.clientX-bounds.left)*buttons.length/bounds.width)
-      buttons[pos]?.onclick()
-    }
-    svg.onpointermove=choose
-    svg.onclick=choose
-    buttons.at(-1).onclick()
-   }
   }
-  const again=()=>{render().then(()=>$('#pmrResults .line h2')?.scrollIntoView({block:'start'}))}
   $('#pPrev').disabled=!index
   $('#pNext').disabled=!r.more
   $('#pPrev').onclick=()=>{index--;again()}
@@ -225,12 +274,9 @@ async function render(){
     order=b.dataset.pmrsort;index=0;again()
   })
   all('[data-openpmr]').forEach(b=>b.onclick=()=>{
-   const row=r.items[+b.dataset.openpmr]
-   if(client)return detail(row.chave)
-   saved={index,order,descending};client=row.cliente;index=0;order='';descending=true
-   render();content.scrollIntoView()
+   const body=expand(b)
+   if(body)movements(body,r.items[+b.dataset.openpmr].cliente)
   })
-  if(client)$('#pmrBack').onclick=()=>{client=null;({index,order,descending}=saved);again()}
  }catch(e){if(token===serial)content.innerHTML='<p role="alert">Falha ao consultar o PMR. Confira o período e tente novamente.</p>'}
 }
 window.renderPMR=()=>{if(!params){defaults();apply()}else render()}

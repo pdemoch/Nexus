@@ -4,6 +4,7 @@ from calendar import monthrange
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Literal
 
 import duckdb
 from fastapi import APIRouter, HTTPException
@@ -33,6 +34,7 @@ MONTH = r"^[1-9][0-9]{3}-(0[1-9]|1[012])$"
 
 
 class Query(BaseModel):
+    mode: Literal["cash", "custom", "original"] = "custom"
     start: str = Field(pattern=MONTH)
     end: str = Field(pattern=MONTH)
     filters: dict[str, list[str]] = Field(default_factory=dict, max_length=16)
@@ -156,19 +158,30 @@ def prepare_base(db, p: Query, key=None):
         where += " and chave=?"
         args.append(key)
     db.execute(
-        f"""create temp table base as with selected as (
-        select * from gold where {where}
+        f"""create temp table base as with period_rows as (
+        select *, bool_or(tipo in ('ES','E2')) over (
+          partition by filial,serie,documento,coalesce(parcela,''),especie,codigo,loja,sequencia
+        ) and tipo <> 'VL' reversed_line
+        from gold where rota='PMR' and dia between ? and ?
+    ), selected as (
+        select *, list_contains(?::varchar[],tipo) chosen from period_rows where {where}
     ), decisions as (
-        select * exclude(situacao),{name} cliente,
+        select * exclude(situacao,dias),{name} cliente,
         case when tipo in ('ES','E2') then 'Fora · estorno'
-             when not coalesce(list_contains(?::varchar[],tipo),false) then 'Fora · tipo desmarcado'
              when revisar then 'Fora · título com estorno ou carteira descontada'
              when dias<0 then 'Fora · anterior à emissão'
              when tipo in ('VL','BL') and motivo='CMP' then 'Fora · baixa por compensação'
-             else 'Incluído' end situacao
+             else 'Incluído' end common_rule,
+        case when tipo in ('VL','BL') then common_rule else 'Fora · sem entrada de caixa' end cash_rule,
+        case when chosen then common_rule else 'Fora · tipo desmarcado' end custom_rule,
+        case when reversed_line then 'Fora · sequência estornada' else 'Incluído' end original_rule,
+        case when ?='original' then greatest(dias,0) else dias end dias,
+        dia-emissao raw_days
         from selected)
-        select *,case when situacao='Incluído' then valor end peso from decisions""",
-        [*args, p.types],
+        select *,case ? when 'original' then original_rule when 'cash' then cash_rule
+             else custom_rule end situacao,
+             case when situacao='Incluído' then valor end peso from decisions""",
+        [start, end, p.types, *args, p.mode, p.mode],
     )
     return start, end
 
@@ -221,6 +234,15 @@ def pmr(p: Query):
         )
         return {
             **groups,
+            "comparison": rows(
+                db,
+                """select
+              sum(valor*raw_days) filter(where cash_rule='Incluído')/nullif(sum(valor) filter(where cash_rule='Incluído'),0) cash,
+              sum(valor*raw_days) filter(where custom_rule='Incluído')/nullif(sum(valor) filter(where custom_rule='Incluído'),0) custom,
+              sum(valor*greatest(raw_days,0)) filter(where original_rule='Incluído')/nullif(sum(valor) filter(where original_rule='Incluído'),0) original
+              from base""",
+                [],
+            )[0],
             "summary": summary,
             "items": items[:25],
             "more": len(items) > 25,
@@ -244,8 +266,8 @@ def title(p: Title):
             """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,
         case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
         else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
-        emissao,titulo,vencimento,contratado,dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
-        cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from gold left join (select rid,situacao decisao,peso from base) using(rid)
+        emissao,titulo,vencimento,contratado,coalesce(applied_days,dias) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
+        cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from gold left join (select rid,situacao decisao,peso,dias applied_days from base) using(rid)
         where chave=? and rota='PMR' order by dia,sequencia,rid""",
             [q.start, q.end, p.key],
         )

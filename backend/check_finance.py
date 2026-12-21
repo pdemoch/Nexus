@@ -71,6 +71,12 @@ def check_pmr():
             [period],
         ).fetchall()
     result = pmr(Query(start=period, end=period))
+    for mode in ("cash", "custom", "original"):
+        trial = pmr(
+            Query(start=period, end=period, mode=mode, types=["VL", "BL", "CP", "DC"])
+        )
+        if trial["comparison"][mode] != trial["summary"]["realizado"]:
+            raise ValueError(mode)
     for group in ("months", "regions"):
         if sum(r["total"] for r in result[group]) != result["summary"]["total"]:
             raise ValueError(group)

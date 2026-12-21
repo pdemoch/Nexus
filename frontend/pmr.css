@@ -19,13 +19,6 @@
 .plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:25px;margin:18px 0}
 .plot{min-width:0;background:#0c1c29;padding:18px;border-radius:16px}
 .plotScroll{overflow:auto}
-.plot .scale{color:var(--soft);font-size:12px;margin-top:6px}
-.plot h2{font-size:17px}
-.plot svg{width:100%;display:block;height:200px;cursor:crosshair}
-.plotLabels{display:flex}
-.plotLabels button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:12px;overflow-wrap:anywhere;min-height:44px}
-.curve{stroke:currentColor;fill:currentColor;stroke-width:2}
-.plot p{font-size:14px;color:var(--ink)}
 #pmrResults .scroll td{white-space:nowrap}
 #pmrResults .scroll td:first-child{max-width:340px;white-space:normal}
 #pmrResults h2{scroll-margin-top:20px}
@@ -37,3 +30,39 @@
 #pmrDims label:has(:checked){color:var(--mint);background:#163449}
 #pmrDims label:focus-within{outline:2px solid var(--mint);outline-offset:-2px}
 #pmrDims label input[type=text]{min-width:0;flex:1}
+
+.pmrModes{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line)}
+.pmrModes button{flex:1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:transparent;color:var(--soft);border:0;border-radius:0;border-bottom:2px solid transparent;padding:14px}
+.pmrModes strong{font:600 22px Oxanium;color:var(--ink)}
+.pmrModes button[aria-pressed=true]{border-color:var(--mint);background:#102d38;color:var(--mint)}
+.pmrModes button[aria-pressed=true] strong{color:inherit}
+.policy{font-size:14px}
+.pmrMetrics{padding:14px 0}
+.pmrMetrics strong{font-size:clamp(20px,2vw,34px)}
+.plot{background:linear-gradient(145deg,#0e2533,#091824);border-radius:12px}
+.plotScroll{max-height:235px}
+.trend{display:flex;position:relative;height:222px}
+.trend svg{position:absolute;inset:0;height:184px;pointer-events:none}
+.plot button{border:none;background:transparent;border-radius:5px;font-size:13px}
+.trend button{position:relative;flex:1;padding:0 0 6px;display:flex;align-items:end;justify-content:center}
+.trend b{position:absolute;transform:translateY(-100%);color:var(--mint)}
+.regions button{display:grid;grid-template-columns:30% 1fr 60px;align-items:center;gap:10px;width:100%;text-align:left;overflow-wrap:anywhere}
+.regions b{text-align:right}
+.regions i,.regions u{height:7px;background:#203b4b;border-radius:8px;display:block}
+.regions u{background:linear-gradient(90deg,#367eaa,#73efd2)}
+.plot button:is(:focus,:hover){background:#63dfcd17;transform:none}
+#pmrTip{position:fixed;z-index:9999;pointer-events:none;padding:16px;width:min(285px,95vw);background:#071923;border:1px solid #407580;box-shadow:0 14px 40px #0009;border-radius:10px;font-size:14px}
+#pmrTip strong{color:var(--mint)}
+#pmrTip div{display:flex;justify-content:space-between;margin-top:8px}
+#pmrResults .scroll{max-height:none;container-type:inline-size;padding:0}
+#pmrResults .expanded>td:first-child{max-width:none;padding:0;background:#081924;white-space:normal}
+#pmrResults .inset{position:sticky;left:0;width:100cqi;box-sizing:border-box;padding:14px;border-left:2px solid var(--mint);overflow-wrap:anywhere}
+#pmrResults .inset h3{margin:10px 0}
+#pmrResults .inset .inset{background:#102634;border-color:#90bbff}
+#pmrResults [data-openpmr]::before{content:"＋ ";color:var(--mint)}
+#pmrResults [aria-expanded=true]::before{content:"− "}
+#pmrResults [aria-expanded=true]{color:var(--mint)}
+@media(prefers-reduced-motion:no-preference){
+ .inset,.regions u,.trend svg{animation:pmrIn .24s ease-out}
+ @keyframes pmrIn{from{opacity:.2;translate:0 5px}}
+}
