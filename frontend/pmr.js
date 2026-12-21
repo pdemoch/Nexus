@@ -274,7 +274,8 @@ async function render(){
   if(s.movimentos)r.months=monthSeries(r.months,params)
   $('#pmrExcel').disabled=!s.movimentos
   content.innerHTML='<div class="pmrMetrics">'+Object.entries(terms).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
-   '<div><span>'+listCols.total+'</span><strong>'+money(s.total)+'</strong></div></div>'+
+   '<div><span>'+listCols.total+' no '+metric+'</span><strong>'+money(s.total)+'</strong></div></div>'+
+   bankPanel(r.banks,metric)+
 
    (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
    '<div class="line"><h2>'+(pay?'Fornecedores':'Ranking por razão social')+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+

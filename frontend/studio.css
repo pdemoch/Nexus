@@ -41,7 +41,7 @@ label{display:grid;gap:6px;font-size:14px}
 #comparison{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:18px 0}
 #comparison details{grid-column:1/-1;min-width:0}
 summary{color:var(--mint);cursor:pointer;padding-block:6px}
-#checks .num{font-size:25px}
+
 #canvas{position:relative;overflow:hidden;touch-action:none;cursor:grab}
 #canvas:active{cursor:grabbing}
 #scene{position:absolute;top:50%;left:50%;width:1100px;height:560px;transform-origin:center}
@@ -88,7 +88,7 @@ section{animation:enter .3s ease-out}
 .link:hover:enabled{background:none;transform:translateX(3px)}
 #scene .node:after{z-index:-1;inset:calc(-1 * var(--halo));border:0;border-radius:50%;animation:none;background:radial-gradient(circle,hsl(var(--hue) 98% 64% / .68),hsl(var(--hue) 100% 63% / .3) 52%,transparent 71%)}
 .river{padding-block:4px 30px}
-.totals,.macro,#checks{display:flex;justify-content:space-between;gap:22px;flex-wrap:wrap}
+.totals,.macro{display:flex;justify-content:space-between;gap:22px;flex-wrap:wrap}
 .totals{margin-top:24px}
 .totals>div:last-child{text-align:right;color:#7af3de}
 .totals>div:first-child{color:#ffc195}
@@ -102,9 +102,9 @@ section{animation:enter .3s ease-out}
 .current{stroke-dasharray:4 34 14 100;animation:ripple var(--speed) linear var(--lag) infinite}
 @keyframes ripple{to{stroke-dashoffset:-608}}
 #stream{margin-left:6px}
-#streamInfo,.macro,#checks{color:var(--soft)}
-.macro,#checks{border-top:1px solid var(--line);padding:28px 0}
-.macro strong,#checks .num{font-size:clamp(24px,2.4vw,42px);color:var(--ink)}
+#streamInfo,.macro{color:var(--soft)}
+.macro{border-top:1px solid var(--line);padding:28px 0}
+.macro strong{font-size:clamp(24px,2.4vw,42px);color:var(--ink)}
 .macro a:hover strong{color:var(--mint)}
 @media(max-width:740px){.totals{gap:8px}.totals strong{font-size:6vw}.totals p{font-size:12px}.river svg{height:180px}#stream{margin:0}.river label{max-width:100%}}
 

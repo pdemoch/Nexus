@@ -11,7 +11,7 @@ function cell(value,field){
 }
 const table=(head,rows,label)=>'<div class="scroll" role="region" tabindex="0" aria-label="'+label+'"><table><thead><tr>'+head.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'
 const jump=(id,layer,text)=>'<button class="link" data-open="'+id+'" data-layer="'+layer+'">'+text+' ↗</button>'
-const pages={financeiro:'Financeiro',inicio:'Visão geral',explorar:'Explorador',mapa:'Relações',qualidade:'Integridade'}
+const pages={financeiro:'Financeiro',inicio:'Visão geral',explorar:'Explorador',mapa:'Relações'}
 let data,route,serial=0,page=0,sort=-1,desc=false,fieldMode=false,compare=false,selected=150
 async function api(path,body){
   const res=await fetch('/api/engineering/'+path,{method:body?'POST':'GET',headers:{'X-Nexus':'desktop','Content-Type':'application/json'},body:body?JSON.stringify(body):null,cache:'no-store',signal:AbortSignal.timeout(180000)})
@@ -268,7 +268,7 @@ function show(){
  if(route==='inicio')home()
  if(route==='explorar')explore(data.reports.some(r=>r.id===Number(id))?Number(id):150,layer==='silver'?'silver':'bronze')
  if(route==='mapa'){if(data.silver[id])selected=Number(id);map()}
- if(route==='qualidade')quality()
+
  window.scrollTo(0,0)
 }
 async function load(){

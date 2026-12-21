@@ -167,10 +167,10 @@ Na SE5 (592), exigir E5_BANCO preenchido após remover espaços e E5_RECPAG comp
 
 Na meta 630, manter ZMT_CNPJ como texto e preservar todas as linhas. O CNPJ é dimensão de análise e não constitui chave única. Não inferir loja, remover duplicatas nem substituir CNPJ ausente.
 
-## Publicação e integridade financeira
+## Publicação e baixas por banco
 
-A visão geral mostra a Bronze, a Silver e a última Gold disponível. A Gold usa os seis meses fechados em Brasília, sem filtros individuais, com os mesmos pesos dos painéis financeiros. O horário da publicação é independente da consulta e da execução em curso. Informar quando as fontes financeiras mudarem depois da publicação. Exibir período e acesso ao grafo das fontes.
+A visão geral mostra Bronze e Silver. Retirar a página Integridade e manter as verificações internas. A rota antiga retorna à visão geral. Extrações preserva o horário da Gold e compara seis execuções, incluindo a atual. GET /api/engineering/publication consulta metadados e histórico sem recalcular prazos.
 
-Integridade mantém a rota #qualidade para os favoritos existentes. Separar divergências de processamento, lacunas cadastrais, vínculos financeiros em revisão e compensações esperadas. FT em revisão apresenta volume bruto, sem projeção de impacto sobre o prazo. Distinguir a cobertura histórica do 630 do intervalo dos indicadores. Extrações compara as seis últimas execuções, incluindo a atual. O volume das tarefas concluídas inclui arquivos reutilizados e não equivale a crescimento físico do armazenamento.
+Em PMR e PMP, a abertura Baixas por banco compara as baixas positivas VL e BL do período com banco preenchido e direção R ou P, respectivamente. O bruto inclui movimentos sujeitos à revisão por estorno. Não interpretar como saldo líquido ou total de todas as operações bancárias. Sem filtros, partir do livro completo, inclusive títulos sem vínculo e transferências internas. Com filtros, restringir ao recorte de títulos identificáveis disponível no painel. Conservar zeros à esquerda dos códigos bancários.
 
-GET /api/engineering/publication consulta os resultados publicados e o histórico em modo de leitura. O resumo financeiro é reutilizado por versão da Gold e período. Totais do dossiê usam os pesos da Gold no servidor. Validar paridade com os dois painéis em check_finance.py.
+A parcela incluída usa a decisão da Gold. Exibir os motivos e valores fora do indicador por banco, incluindo FT sem nota confirmada. Preservar o detalhamento por cliente e fornecedor. Verificar no servidor a igualdade entre bruto e soma das parcelas, a soma dos motivos e a paridade com o painel, com e sem filtros.

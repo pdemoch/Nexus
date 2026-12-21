@@ -15,16 +15,11 @@ function home(){
    return '<g data-stream="'+r.id+'" style="--speed:'+(4+i*.28)+'s;--lag:-'+i*.78+'s"><path class="ribbon" d="'+d+'" stroke-width="'+width+'"/><title>'+esc(r.name)+'</title><path class="progress" pathLength="100" d="'+d+'" stroke-width="'+width+'"/><path class="current" d="'+d+'" stroke-width="'+Math.max(1,width*.23)+'"/><circle cx="12" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="#ffbb89"/><circle cx="988" cy="'+y+'" r="'+Math.max(2.5,width*.45)+'" fill="'+(ready?'#6df6d5':'#556575')+'"/></g>'
  }).join('')
  $('#flow').innerHTML='<article class="river"><div class="line"><small id="liveStatus">Gobi · '+(active?'Extração em andamento':data.run?'Última carga encerrada':'Aguardando carga')+'</small><a class="link" href="extracoes.html">Ver extrações ↗</a></div>'+
- '<div class="pipeline"><div class="flowLayers"><div class="totals"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>linhas de origem · '+bytes(size)+'</p></div><div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>linhas publicadas · '+bytes(data.silverBytes)+'</p></div></div>'+
+ '<div class="totals"><div><h2>Bronze</h2><strong>'+fmt(bronze)+'</strong><p>linhas de origem · '+bytes(size)+'</p></div><div><h2>Silver</h2><strong>'+fmt(published)+'</strong><p>linhas publicadas · '+bytes(data.silverBytes)+'</p></div></div>'+
  (bronze||active?'<svg aria-hidden="true" viewBox="0 -45 1000 350" preserveAspectRatio="none"><defs><linearGradient id="riverColor"><stop stop-color="#ffae76"/><stop offset=".32" stop-color="#f2a5ff"/><stop offset=".64" stop-color="#77aaff"/><stop offset="1" stop-color="#61ffe1"/></linearGradient></defs>'+paths+'</svg>':'<p>Sem dados na Bronze.</p>')+
- '</div><div id="goldResults">Consultando a Gold…</div></div>'+
+
  '<div class="line"><label>Destacar fluxo <select id="stream"><option value="">Todas as fontes</option>'+sources.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')+'</select></label><span id="streamInfo" role="status"></span></div><p id="streamActivity"></p></article>'+
- '<div class="macro"><a href="#qualidade"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#qualidade"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a><a href="#qualidade"><strong>Integridade</strong>Conferir os indicadores ↗</a></div>'
- Publication.refresh()
- $('#flow .river').insertAdjacentHTML('beforeend','<details class="lineage"><summary>Como a Gold chega aos prazos?</summary>'+
-  [['PMR',[592,596,595,611,152]],['PMP',[592,590,589,614,152]]].map(([key,ids])=>
-  '<div><b>'+key+'</b>'+ids.map(id=>'<a href="#mapa/'+id+'">'+id+' · '+esc(sources.find(r=>r.id===id)?.name||'Fonte')+'</a>').join('')+'</div>').join('')+
-  '<p>Selecione uma fonte para abrir seus vínculos. O PMR parte da emissão do título. O PMP parte da emissão da nota de entrada.</p></details>')
+ '<div class="macro"><a href="#explorar"><strong>'+silver.length+' / '+sources.length+'</strong>Fontes na Silver ↗</a><a href="#mapa"><strong>'+fmt(data.links.length)+'</strong>Relações mapeadas ↗</a><a href="#mapa"><strong>'+fmt(data.links.filter(l=>l.candidate).length)+'</strong>Hipóteses em análise ↗</a></div>'
  const highlight=()=>{
    const id=$('#stream').value
    const r=sources.find(s=>String(s.id)===id)

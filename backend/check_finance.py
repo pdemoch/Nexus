@@ -219,35 +219,33 @@ def check_charges():
     print("PMP com encargos", matched, "conciliados de", len(groups), "títulos")
 
 
-def check_publication():
+def check_bank_totals():
     from datetime import timedelta
 
+    from catalog import now
     from pmr import Query, payment_pmr, pmr
-    from publication import publication
 
-    page = publication()
-    query = Query(
-        start=page["start"].strftime("%Y-%m"),
-        end=(page["endExclusive"] - timedelta(days=1)).strftime("%Y-%m"),
-    )
-    for metric, report in (("PMR", pmr), ("PMP", payment_pmr)):
-        summary = report(query)["summary"]
-        item = page["gold"]["metrics"].get(metric)
-        if not item and not summary["movimentos"]:
-            continue
-        if (
-            not item
-            or item["invalid"]
-            or item["movements"] != summary["movimentos"]
-            or item["amount"] != summary["total"]
-            or (item["movements"] and not math.isclose(item["days"], summary["realizado"]))
-        ):
-            raise ValueError(f"{metric} divergente na visão geral")
-    print("Visão geral e painéis financeiros conciliados")
+    end = now().date().replace(day=1)
+    start = end.replace(year=end.year-int(end.month<=6),month=(end.month+5)%12+1)
+    for report in (pmr, payment_pmr):
+        query = Query(start=start.strftime("%Y-%m"), end=(end-timedelta(days=1)).strftime("%Y-%m"))
+        result = report(query)
+        for filtered in (False, True):
+            if filtered:
+                if not result["region_options"]:
+                    break
+                query.filters = {"regional": result["region_options"][:1]}
+                result = report(query)
+            groups = result["banks"]["banks"]
+            if result["banks"]["scoped"] != filtered or any(
+                not r["code"] or sum(item["excluded"] for item in r["reasons"]) != r["excluded"] or r["included"] + r["excluded"] != r["gross"] for r in groups
+            ) or sum(r["included"] for r in groups) != (result["summary"]["total"] or 0):
+                raise ValueError("Baixas por banco divergentes")
+    print("Baixas por banco conciliadas com e sem filtros")
 
 
 if __name__ == "__main__":
-    check_publication()
+    check_bank_totals()
     check()
     check_pmr()
     check_pmp()

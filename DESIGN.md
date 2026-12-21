@@ -52,3 +52,7 @@ Validação do dossiê PMP em 21/12/2026 no Edge. Conferidos abertura por teclad
 O fluxo conecta Bronze e Silver aos prazos da Gold. Integridade usa aberturas em linha, rótulos textuais e valores em reais quando mensuráveis. Folha compartilhada design-system.css. Movimentos respeitam redução de movimento. O histórico das execuções fica recolhido por padrão.
 
 Edge em desktop e largura de 390 px. Verificados foco, teclado, seleção do nó pelo caminho da Gold, comparação de cargas, período sem publicação, carregamento e recuperação de erro simulado. Corrigidos contraste funcional do link com sublinhado e recarga após erro com foco no botão. Axe sem violações nas superfícies testadas da visão geral, integridade, extrações e dossiês PMR e PMP. Detector Impeccable sem achados.
+
+## Baixas por banco · 21/12/2026
+
+Removidas a página Integridade e a Gold da visão geral. Nos painéis financeiros, usar aberturas em linha para banco e motivos, com bruto e componentes identificados por texto. Validados no Edge o teclado, movimento reduzido e largura de 390 px, os dois indicadores, o retorno da rota antiga e Extrações. Axe sem ocorrências nessas telas. Detector Impeccable sem achados.

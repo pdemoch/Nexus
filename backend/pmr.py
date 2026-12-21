@@ -308,9 +308,54 @@ def payment_pmr(p: Query):
     return _pmr(p, True)
 
 
+def bank_breakdown(db, p, start, end, pay):
+    """Unfiltered totals follow the bank direction even without a linked title."""
+    scoped = bool(p.client or p.search or any(p.filters.values()))
+    source = "base" if scoped else "ledger"
+    groups = rows(
+        db,
+        f"""
+        with payments as (
+            select trim(banco) as bank, valor,
+                   situacao='Incluído' and rota=? as eligible,
+                   case when especie='FT' and situacao='Revisar nota de entrada'
+                        then 'Fatura FT sem nota de entrada confirmada'
+                        else coalesce(situacao,'Sem classificação') end as reason
+            from {source}
+            where dia between ? and ? and tipo in ('VL','BL') and valor>0
+              and nullif(trim(banco),'') is not null and recpag=?
+        )
+        select bank,reason,count(*) as movements,sum(valor) as gross,
+               sum(if(eligible,valor,0)) as included,
+               sum(if(eligible,0,valor)) as excluded
+        from payments group by bank,reason order by gross desc,bank,reason
+        """,
+        ["PMP" if pay else "PMR", start, end, "P" if pay else "R"],
+    )
+    totals = {"movements": 0, "gross": 0, "included": 0, "excluded": 0}
+    banks = {}
+    for row in groups:
+        bank = banks.setdefault(row["bank"], {**dict.fromkeys(totals, 0), "reasons": []})
+        for field in totals:
+            bank[field] += row[field]
+            totals[field] += row[field]
+        if row["excluded"]:
+            bank["reasons"].append(row)
+    return {
+        "scoped": scoped,
+        "totals": totals,
+        "banks": sorted(
+            ({"code": code, **values} for code, values in banks.items()),
+            key=lambda item: item["gross"],
+            reverse=True,
+        ),
+    }
+
+
 def _pmr(p: Query, pay):
     with connection(pay) as db:
         start, end = prepare_base(db, p, pay=pay)
+        banks = None if p.excel else bank_breakdown(db, p, start, end, pay)
         # A consulta do título preserva o histórico completo.
         db.execute("delete from base where peso is null")
         if p.excel:
@@ -347,6 +392,7 @@ def _pmr(p: Query, pay):
             tie = "cliente"
         return {
             **groups,
+            "banks": banks,
             "region_options": [
                 v[0]
                 for v in db.execute(

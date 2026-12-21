@@ -14,7 +14,7 @@ document.body.insertAdjacentHTML('afterbegin', `<aside>
 <a href="extracoes.html" title="Extrações"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5"/></svg><span>Extrações</span></a>
 <a href="#explorar" title="Explorador"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 9h18M3 14h18M9 9v11"/></svg><span>Explorador</span></a>
 <a href="#mapa" title="Relações"><svg viewBox="0 0 24 24"><path d="M3 9h6v6H3zM15 3h6v6h-6zM15 15h6v6h-6zM9 12h3V6h3M12 12v6h3"/></svg><span>Relações</span></a>
-<a href="#qualidade" title="Integridade"><svg viewBox="0 0 24 24"><path d="M12 2 3 6v6q1 6 9 10 8-4 9-10V6zM8 12l3 3 5-6"/></svg><span>Integridade</span></a></div>
+</div>
 <button id="financeGroup" title="Painel Financeiro" aria-label="Painel Financeiro" aria-controls="financeSteps" aria-expanded="true"><svg viewBox="0 0 24 24"><path d="M2 19h20M4 15l6-7 5 4 6-9M15 3h6v6"/></svg><span>Painel Financeiro</span></button>
 <div id="financeSteps">
 <a class="finNav" href="#financeiro/pmr" aria-label="PMR · Prazo médio de recebimento" title="Prazo médio de recebimento"><svg viewBox="0 0 24 24"><path d="M19 5 5 19M5 8v11h11"/></svg><span>PMR</span></a>
