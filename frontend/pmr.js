@@ -5,16 +5,17 @@ let params,index=0,order='',descending=true
 const period=d=>d.toISOString().slice(0,7)
 const cash=['VL','BL']
 const labels={
- tipo:{VL:'Baixa com entrada de caixa',BL:'Baixa em lote',CP:'Compensação',BA:'Baixa sem caixa',DC:'Desconto',JR:'Juros',MT:'Multa',RA:'Recebimento antecipado',ES:'Estorno de baixa',E2:'Estorno em carteira descontada',V2:'Baixa em carteira descontada',M2:'Multa em carteira descontada',J2:'Juros em carteira descontada',D2:'Desconto em carteira descontada'},
- motivo:{CMP:'Compensação',NOR:'Normal',DEV:'Devolução',NCC:'Nota de crédito do cliente',ANT:'Antecipação'},
- especie:{NF:'Nota fiscal',BOL:'Boleto',RA:'Recebimento antecipado',NCC:'Nota de crédito do cliente',FT:'Fatura'},
- produtos:{SI:'Serviço de industrialização',PA:'Produto acabado',MP:'Matéria-prima',EM:'Embalagem',PP:'Produto em processo',SV:'Serviço',ME:'Material de embalagem'}
+ tipo:{PA:'Inclusão de pagamento antecipado',CM:'Correção monetária',VL:'Baixa com entrada de caixa',BL:'Baixa em lote',CP:'Compensação',BA:'Baixa sem caixa',DC:'Desconto',JR:'Juros',MT:'Multa',RA:'Recebimento antecipado',ES:'Estorno de baixa',E2:'Estorno em carteira descontada',V2:'Baixa em carteira descontada',M2:'Multa em carteira descontada',J2:'Juros em carteira descontada',D2:'Desconto em carteira descontada'},
+ motivo:{FAT:'Geração de fatura',DEB:'Débito em conta corrente',DAC:'Dação em pagamento',CEC:'Compensação entre carteiras',STP:'Substituição de título provisório',AGL:'Aglutinação de impostos',LIQ:'Liquidação',CDD:'Cessão de direitos',CMP:'Compensação',NOR:'Normal',DEV:'Devolução',NCC:'Nota de crédito do cliente',ANT:'Antecipação'},
+ especie:{NDF:'Nota de débito ao fornecedor',PA:'Pagamento antecipado',PR:'Título provisório',TX:'Imposto',ISS:'Imposto sobre serviços',INS:'INSS',IRF:'Imposto de renda retido',EMP:'Empréstimo',FOL:'Folha de pagamento',RC:'Recibo',RDV:'Relatório de despesas de viagem','R$':'Dinheiro',NF:'Nota fiscal',BOL:'Boleto',RA:'Recebimento antecipado',NCC:'Nota de crédito do cliente',FT:'Fatura'},
+ produtos:{SI:'Serviço de industrialização',PA:'Produto acabado',MP:'Matéria-prima',EM:'Embalagem',PP:'Produto em processo',SV:'Serviço',ME:'Mercadoria para revenda',SP:'Subproduto',PI:'Produto intermediário',AI:'Ativo imobilizado',MC:'Material de uso e consumo',OI:'Outros insumos',MO:'Mão de obra',KT:'Kit'}
 }
 function describe(k,v){
  if(pay&&k==='tipo'&&v==='BL')return 'BL · Pagamento em lote'
  if(pay&&k==='tipo'&&v==='VL')return 'VL · Pagamento com saída de caixa'
  if(!v||!labels[k]||v==='Sem cadastro')return v||'—'
- const label=localStorage.getItem('pmr.label.'+k+'.'+v)||labels[k][v]||'Descrição pendente'
+ const source={tipo:'Tipo de movimento SE5',motivo:'Motivo de baixa',especie:'Espécie de título',produtos:'Tipo de material'}
+ const label=labels[k][v]||localStorage.getItem('pmr.label.'+k+'.'+v)||source[k]+' · confirmar no cadastro Protheus'
  return v+' · '+label
 }
 form.addEventListener('input',()=>{$('#pmrApplied').textContent='Alterações pendentes. Gere o '+metric+' para atualizar o painel e o Excel.';$('#pmrExcel').disabled=true})
@@ -223,6 +224,8 @@ function expand(b){
 function reason(g){
  if(pay){
   if(g.included)return 'Pagamento operacional'
+  if(g.tipo==='JR'||g.tipo==='MT')return 'Encargo detalhado · sem peso adicional'
+  if(g.tipo==='BA'&&g.motivo==='FAT')return 'Título transferido para fatura, sem pagamento nesta baixa'
   if(g.tipo==='CP'||g.motivo==='CMP')return 'Compensação sem novo pagamento'
   if(['ES','E2'].includes(g.tipo))return 'Estorno'
   if(g.tipo==='DC')return 'Desconto sem saída de caixa'
@@ -240,6 +243,10 @@ function explanation(g){
  if(pay){
   if(g.included)return 'Pagamento positivo vinculado ao título e à nota de entrada com itens operacionais. O valor pago pondera os dias desde a emissão da nota até a baixa.'
   const pending=g.pendentes?' Há '+fmt(g.pendentes)+' lançamentos sem vínculo único. Os dados não identificam um único título a pagar com segurança.':''
+  if(['JR','MT'].includes(g.tipo)){
+   const paired=g.com_baixa?(g.quantidade===1?'Este lançamento tem ':fmt(g.com_baixa)+' de '+fmt(g.quantidade)+' lançamentos têm ')+'uma baixa elegível do mesmo título, na mesma data e sequência. ':''
+   return paired+'O PMP usa o valor do pagamento uma única vez. Juros e multas não têm peso separado. Abra o documento para conferir se os valores fecham.'+pending
+  }
   const mixed=g.decisoes.includes('Mista')?' A nota contém itens de naturezas diferentes. Sem atribuição direta, a parte operacional não pode ser calculada com segurança.':''
   return reason(g)+'. Estes lançamentos ficam fora do PMP.'+mixed+pending
  }
@@ -312,10 +319,20 @@ function grid(items,client=false,sorted=order,down=descending){
  const heads=Object.entries(cols).map(([k,v])=>'<button data-pmrsort="'+k+'">'+v+(k===sorted?(down?' ↓':' ↑'):' ↕')+'</button>')
  return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" aria-expanded="false" data-openpmr="'+i+'">'+esc(r[k]||'Sem número')+(client&&!r.chave?'<small>Conferir vínculo</small>':'')+'</button>')),client?'Movimentos':pay?'Fornecedores':'Clientes')
 }
+function paymentSummary(r,c,included){
+ const amounts='<h3>Composição do título · histórico completo</h3><p>Valor original '+money(r.valor_titulo)+' · Juros '+money(c.juros)+' · Multas '+money(c.multa)+' · Descontos '+money(c.descontos)+' · Compensações CP '+money(c.compensacoes)+'</p>'
+ const checked=c.conciliado
+  ? '<p class="low">O total pago de '+money(c.baixas)+' confere com o título após os acréscimos e abatimentos.</p>'
+  : c.diferenca!=null?'<p>Diferença a conferir '+money(c.diferenca)+' após juros, multas, descontos e compensações. Essa diferença não comprova saldo em aberto.</p>'
+  : '<p>Conferência inconclusiva. Verifique os lançamentos e os vínculos do título antes de interpretar o saldo.</p>'
+ const note=c.com_encargos?'<p>'+(c.conciliado?'Os encargos já estão no valor das baixas. Somá-los novamente duplicaria o valor dos encargos.':'Não foi possível confirmar o pagamento dos encargos. Juros (JR) e multas (MT) isolados ficam fora do PMP.')+'</p>':''
+ return amounts+checked+note+(!r.nf?'<p>Sem nota fiscal de entrada vinculada. Este título fica fora do PMP operacional.</p>':'')+
+  '<h3>'+money(included)+' considerados no PMP · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
+}
 async function detail(key,body,client){
  body.textContent='Consultando nota e baixas…'
  try{
-  const {history:h,products}=await api(labelsUI.api+'/title',{key,query:{...params,client}})
+  const {history:h,products,reconciliation}=await api(labelsUI.api+'/title',{key,query:{...params,client}})
   if(!body.isConnected)return
   const r=h[0]
   const sum=rows=>rows.reduce((a,x)=>a+Math.round(Number(x.valor)*100),0)/100
@@ -324,14 +341,14 @@ async function detail(key,body,client){
   const dc=sum(h.filter(x=>x.tipo==='DC'))
   const included=sum(h.filter(x=>x.peso!=null))
   const balance=r.valor_titulo-vl-cp-dc
-  const breakdown='<h3>Histórico completo do título</h3><p>Baixas VL/BL '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
+  const breakdown=pay?paymentSummary(r,reconciliation,included):'<h3>Histórico completo do título</h3><p>Baixas VL/BL '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
    (!r.nf?'<p>Sem nota fiscal de '+labelsUI.invoice+' vinculada. Este título não entra no '+metric+'.</p>':r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Valores brutos antes de reversões.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
    '<p>O desconto informado na baixa é uma referência. Somamos apenas o lançamento DC no resumo de descontos, sem descontá-lo novamente do valor '+labelsUI.verb+'.</p>'+
    '<h3>'+money(included)+' '+labelsUI.verb+'s no período · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
   body.innerHTML='<h3>'+esc(r.nome)+' · '+esc(r.cnpj)+'</h3><p>'+labelsUI.party+' '+esc(r.codigo)+' / '+esc(r.loja)+' · Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</p>'+
   '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · Contratual '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
   breakdown+
-  table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.peso!=null?labelsUI.amount:x.situacao)]),'Movimentos do título')+
+  table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.peso!=null?labelsUI.amount:pay&&['JR','MT'].includes(x.tipo)&&x.situacao!=='Fora do período'?'Encargo · sem peso adicional':x.situacao)]),'Movimentos do título')+
   (r.nf?'<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
   (products.length?table(['Item','Código','Descrição · 152',pay?'Tipo SD1':'Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto)+(pay?(x.operacional?' · Operacional':' · Fora do escopo'):''),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>'):'')
 

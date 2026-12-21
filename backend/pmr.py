@@ -289,7 +289,10 @@ def _dossier(p: Dossier, pay):
             countif(chave is null and coalesce(vinculos_se1,0)=0) sem_titulo,
             countif(chave is null and vinculos_se1>1) varios_titulos,
             string_agg(distinct situacao,' · ' order by situacao) decisoes
-            from base group by all order by included desc,bruto desc,tipo,motivo,especie""",
+            ,countif(tipo in ('JR','MT') and chave is not null
+                and nullif(sequencia,'') is not null and baixas=1) com_baixa
+            from (select *, count(peso) over(partition by chave,dia,sequencia) baixas from base)
+            group by all order by included desc,bruto desc,tipo,motivo,especie""",
             [],
         )
         return {"summary": summary, "groups": groups}
@@ -376,6 +379,76 @@ def payment_title(p: Title):
     return _title(p, True)
 
 
+def reconcile_title(history):
+    """Conferência do título inteiro. Nunca acrescenta peso ao indicador."""
+    from decimal import Decimal
+
+    zero = Decimal(0)
+
+    def total(*codes):
+        return sum(
+            (
+                Decimal(str(r["valor"]))
+                for r in history
+                if r["tipo"] in codes and r["valor"] is not None
+            ),
+            zero,
+        )
+
+    title = history[0]["valor_titulo"]
+    payments = [
+        r for r in history if r["tipo"] in ("VL", "BL") and r["motivo"] != "CMP"
+    ]
+    fees = [r for r in history if r["tipo"] in ("JR", "MT")]
+
+    def paired(fee):
+        return (
+            fee["sequencia"] not in (None, "")
+            and sum(
+                p["dia"] == fee["dia"]
+                and p["sequencia"] == fee["sequencia"]
+                and (p["valor"] or 0) > 0
+                for p in payments
+            )
+            == 1
+        )
+
+    matched = all(paired(fee) for fee in fees)
+    interest, fine = total("JR"), total("MT")
+    paid = sum(
+        (Decimal(str(p["valor"])) for p in payments if p["valor"] is not None), zero
+    )
+    compensation, discount = total("CP"), total("DC")
+    reliable = (
+        title is not None
+        and paid > 0
+        and matched
+        and all(
+            not r["revisar"]
+            and r["tipo"] in ("VL", "BL", "CP", "DC", "JR", "MT")
+            and r["valor"] is not None
+            and (r["valor"] > 0 or (r["valor"] == 0 and r["tipo"] in ("VL", "BL")))
+            for r in history
+        )
+        and len(payments) == sum(r["tipo"] in ("VL", "BL") for r in history)
+    )
+    expected = (
+        Decimal(str(title)) + interest + fine - compensation - discount
+        if reliable
+        else None
+    )
+    return {
+        "juros": interest,
+        "multa": fine,
+        "baixas": paid,
+        "compensacoes": compensation,
+        "descontos": discount,
+        "diferenca": expected - paid if reliable else None,
+        "com_encargos": bool(fees),
+        "conciliado": reliable and abs(expected - paid) < Decimal("0.005"),
+    }
+
+
 def _title(p: Title, pay):
     with connection(pay) as db:
         q = p.query or Query(start="1000-01", end="9999-12")
@@ -411,4 +484,8 @@ def _title(p: Title, pay):
             order by d2_item""",
                 [h[k] for k in ("filial", "serie", "nf", "codigo", "loja", "emissao")],
             )
-        return {"history": history, "products": items}
+        return {
+            "history": history,
+            "products": items,
+            "reconciliation": reconcile_title(history) if pay else None,
+        }

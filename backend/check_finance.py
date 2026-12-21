@@ -174,7 +174,48 @@ def check_pmp():
     print("PMP ponderado, dossiê, itens e Excel OK")
 
 
+def check_charges():
+    from collections import defaultdict
+
+    from pmr import connection, reconcile_title, rows
+
+    with connection(True) as db:
+        history = rows(
+            db,
+            """select chave,dia,sequencia,tipo,motivo,valor,valor_titulo,revisar,situacao
+            from gold where chave in (
+              select chave from gold group by chave
+              having bool_or(situacao='Incluído') and bool_or(tipo in ('JR','MT'))
+            )""",
+            [],
+        )
+    groups = defaultdict(list)
+    for row in history:
+        if row["tipo"] in ("JR", "MT") and row["situacao"] == "Incluído":
+            raise ValueError("Encargo com peso adicional no PMP")
+        groups[row["chave"]].append(row)
+    matched = 0
+    for group in groups.values():
+        c = reconcile_title(group)
+        if c["conciliado"]:
+            matched += 1
+            if (
+                abs(
+                    c["baixas"]
+                    + c["descontos"]
+                    + c["compensacoes"]
+                    - c["juros"]
+                    - c["multa"]
+                    - group[0]["valor_titulo"]
+                )
+                >= 0.005
+            ):
+                raise ValueError("Conciliação de encargos divergente")
+    print("PMP com encargos", matched, "conciliados de", len(groups), "títulos")
+
+
 if __name__ == "__main__":
     check()
     check_pmr()
     check_pmp()
+    check_charges()

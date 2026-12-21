@@ -42,3 +42,5 @@ PMR · 21/12/2026. Curva mensal em largura total acima das regionais e do rankin
 PMP · 21/12/2026. Perfil financeiro compartilhado. Prazos em dias inteiros nos dois painéis. Verificados em Edge o conceito, filtro por tipo de produto, gráfico mensal, fornecedor, histórico, itens, teclado e troca de indicador. Vazio e erro em largura estreita com movimento reduzido. Axe sem violações nas superfícies verificadas.
 
 21/12/2026 · SI verificado no filtro, no dossiê e nos itens do PMP. Edge, foco, teclado, estados vazio e erro com movimento reduzido e tela estreita. Axe e Impeccable sem ocorrências nas verificações realizadas.
+
+Validação do dossiê PMP em 21/12/2026 no Edge. Conferidos abertura por teclado, dica de inclusão, título com baixas parciais, retorno ao PMR, consulta vazia em largura estreita com movimento reduzido e falha simulada. Axe sem ocorrências nas cinco verificações. Detector Impeccable sem ocorrências.

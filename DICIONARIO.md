@@ -452,3 +452,7 @@ Meta de venda mensal. Granularidade comercial pendente de validação. Partiçã
 ### SI · Serviço de industrialização
 
 Definição da empresa confirmada em 21/12/2026 para D1_TP do 589. Integra os tipos operacionais do PMP. O cadastro de tipos é configurável na tabela genérica 02 do Protheus. Referência [TOTVS, manutenção de tipos de produto B1_TIPO](https://centraldeatendimento.totvs.com/hc/pt-br/articles/33203524325527-Cross-Segmento-Backoffice-Linha-Protheus-SIGAEST-Como-incluir-ou-alterar-tipo-de-produto-B1-TIPO).
+
+Na SE5, JR identifica juros e MT identifica multa. A conferência do PMP associa cada encargo a uma única baixa positiva do título na mesma data e sequência. Confere o valor original mais juros e multas, menos descontos e compensações, com a soma das baixas. A conferência usa o histórico inteiro. Somente as baixas elegíveis no período ponderam o prazo. Sem associação segura, o pagamento do encargo fica inconclusivo.
+
+No cadastro de produtos, ME significa mercadoria para revenda e EM significa embalagem. Conferir códigos locais nas tabelas 02 e 05 da SX5 para produtos e espécies de título, respectivamente, e no cadastro de motivos para as baixas.
