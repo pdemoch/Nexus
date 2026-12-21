@@ -173,7 +173,8 @@ function explanation(g){
  }
  if(g.included)return 'O dinheiro entrou na empresa. A baixa tem valor positivo, título e nota fiscal identificados. O valor recebido pondera os dias entre a emissão do título e a baixa.'
  let text
- if(['ES','E2'].includes(g.tipo))text='O estorno desfaz uma operação anterior. Ele não representa um novo recebimento.'
+ if(g.tipo==='ES')text='O estorno desfaz o lançamento correspondente. Se for uma compensação, o recebimento bancário permanece válido. Sem correspondência segura, o título fica em revisão.'
+ else if(g.tipo==='E2')text='Carteira descontada em revisão. Este movimento não comprova uma nova entrada bancária.'
  else if(g.tipo==='CP'||g.motivo==='CMP')text='A compensação usa um crédito para abater uma obrigação. Não houve nova entrada de dinheiro nessa baixa.'
  else if(g.tipo==='DC')text='O desconto reduz o valor a receber. O PMR já usa o valor efetivamente recebido, sem deduzir o desconto novamente.'
  else if(g.tipo==='BA')text='Esta baixa movimenta o saldo do título sem registrar dinheiro novo em caixa.'
@@ -188,7 +189,7 @@ function explanation(g){
 async function dossier(body,client){
  body.innerHTML='<p role="status">Conferindo os movimentos…</p>'
  try{
-  const {summary:s,groups}=await api(labelsUI.api+'/dossier',{...params,client})
+  const {summary:s,groups,banks}=await api(labelsUI.api+'/dossier',{...params,client})
   if(!body.isConnected)return
   const lines=groups.map((g,i)=>[
    '<button class="link" data-group="'+i+'" aria-expanded="false">'+display('tipo',g.tipo)+'</button>',
@@ -198,6 +199,7 @@ async function dossier(body,client){
   body.innerHTML='<div class="line"><h3>'+esc(client)+'</h3><button data-export>↓ Excel dos '+labelsUI.events+'</button></div>'+
    '<div class="dossierLead"><strong>'+days(s.realizado)+'</strong><div><b>'+money(s.total)+' '+labelsUI.verb+'s</b><p>'+fmt(s.movimentos)+' de '+fmt(s.registros)+' movimentos entram no '+metric+' · '+fmt(s.titulos)+' títulos · '+fmt(s.notas)+' notas</p></div></div>'+
    '<p>O '+metric+' pondera os dias entre a emissão '+labelsUI.origin+' e a baixa pelo valor '+labelsUI.verb+'. Abra um tipo de baixa para conferir os documentos.</p>'+
+   (pay?'':bankPanel(banks,metric))+
    table(['Tipo de baixa','Motivo','Espécie do título','Movimentos','Valor lançado','Efeito no '+metric],lines,'Auditoria por tipo e motivo de baixa')+
    '<p class="auditNote">Os lançamentos podem representar os dois lados da mesma compensação. Apenas as '+labelsUI.direction+'s de caixa elegíveis têm peso no '+metric+'.</p>'
   body.querySelectorAll('[data-decision]').forEach(b=>hint(b,'<strong>'+b.textContent+' no '+metric+'</strong><p>'+esc(explanation(groups[+b.dataset.decision]))+'</p>'))
@@ -247,14 +249,15 @@ async function detail(key,body,client){
   if(!body.isConnected)return
   const r=h[0]
   const {paid:vl,compensation:cp,discount:dc,included,balance}=totals
-  const breakdown=pay?paymentSummary(r,reconciliation,included,params):'<h3>Histórico completo do título</h3><p>Baixas VL/BL com banco e direção R '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
-   (!r.nf?'<p>Sem nota fiscal de '+labelsUI.invoice+' vinculada. Este título não entra no '+metric+'.</p>':r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Valores brutos antes de reversões.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
+  const breakdown=pay?paymentSummary(r,reconciliation,included,params):'<h3>Histórico completo do título</h3><p>Recebimentos bancários sem estorno identificado '+money(vl)+' · Compensações vigentes CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
+   (!r.nf?'<p>Sem nota fiscal de '+labelsUI.invoice+' vinculada. Este título não entra no '+metric+'.</p>':r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Há lançamentos que ainda precisam de conferência.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
+   (h.some(x=>x.estorna!=null)?'<p>Os pares de estorno estão identificados na tabela. Cada par fica fora dos totais. Os outros recebimentos são avaliados separadamente.</p>':'')+
    '<p>O desconto informado na baixa é uma referência. Somamos apenas o lançamento DC no resumo de descontos, sem descontá-lo novamente do valor '+labelsUI.verb+'.</p>'+
    '<h3>'+money(included)+' '+labelsUI.verb+'s no período · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
   body.innerHTML='<h3>'+esc(r.nome)+' · '+esc(r.cnpj)+'</h3><p>'+labelsUI.party+' '+esc(r.codigo)+' / '+esc(r.loja)+' · Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</p>'+
   '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · Contratual '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
   breakdown+
-  table(['Data','Seq.','Direção e banco','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),bankMovement(x),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.peso!=null?labelsUI.amount:pay&&['JR','MT'].includes(x.tipo)&&x.situacao!=='Fora do período'?'Encargo · sem peso adicional':x.situacao)]),'Movimentos do título')+
+  table(['Data','Seq.','Direção e banco','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),bankMovement(x),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.estornado_por!=null?'Estornado · sem peso':x.estorna!=null?'Estorno de '+x.tipo_estornado+' · sem peso':x.peso!=null?labelsUI.amount:pay&&['JR','MT'].includes(x.tipo)&&x.situacao!=='Fora do período'?'Encargo · sem peso adicional':x.situacao)]),'Movimentos do título')+
   (r.nf?'<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
   (products.length?table(['Item','Código','Descrição · 152',pay?'Tipo SD1':'Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto)+(pay?(x.operacional?' · Operacional':' · Fora do escopo'):''),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>'):'')
 
@@ -275,7 +278,7 @@ async function render(){
   $('#pmrExcel').disabled=!s.movimentos
   content.innerHTML='<div class="pmrMetrics">'+Object.entries(terms).map(([k,v],i)=>'<div><span class="c'+i+'">'+v+'</span><strong>'+days(s[k])+'</strong></div>').join('')+
    '<div><span>'+listCols.total+' no '+metric+'</span><strong>'+money(s.total)+'</strong></div></div>'+
-   bankPanel(r.banks,metric)+
+   (pay?bankPanel(r.banks,metric):'')+
 
    (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
    '<div class="line"><h2>'+(pay?'Fornecedores':'Ranking por razão social')+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+

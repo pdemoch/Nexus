@@ -20,7 +20,9 @@ def check():
                     where t.tp not in {OPERATIONAL_TYPES}
                 )))
                 or (rota='PMR' and dias is distinct from dia-titulo)
-                or chave in (select chave from g where tipo in ('E2','ES','V2') and chave is not null))
+                or revisar or estornado_por is not null
+                or chave in (select chave from g where tipo in ('E2','ES','V2')
+                    and chave is not null and estorna is null))
         """).fetchone()[0]
         if invalid:
             raise ValueError("Movimento indevido")

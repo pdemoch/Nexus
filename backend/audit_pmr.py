@@ -55,7 +55,7 @@ from g join flags using(chave) where cp_only group by g.chave)
 select *, v-liq as diff from b;""")
     d.execute("""create temp table cases as
  select t.*,f.markers,f.tipos,f.cp_only,b.diff,b.liq,
- case when ok then 'Incluído'
+ case when ok and cp_only then 'Incluído · estorno somente de CP' when ok then 'Incluído'
  when cp_only and situacao like 'Revisar estorno%' then
  case when diff=0 then 'ES ligado a CP · valores conferem' else 'ES ligado a CP · diferença' end
  else situacao end as finding from trace t left join flags f using(chave) left join cpcheck b using(chave);
@@ -101,7 +101,7 @@ select *, v-liq as diff from b;""")
         "select natureza,count(*),sum(valor),countif(mismatch>0),countif(missing>0),countif(n is null),countif(bruto<>valor_nf) from cases where ok group by 1",
         "select count(*),countif(dias<0),countif(titulo<>emissao),countif(vinculos_se1<>1),countif(nome is null),countif(regional is null) from cases where ok",
         "select count(*),countif(produto is null),countif(matches is not true) from items",
-        "select count(*),sum(valor),sum(valor*dias)/sum(valor) from cases where ok or (cp_only and situacao like 'Revisar estorno%' and dias>=0 and diff=0)",
+        "select count(*),sum(valor),sum(valor*dias)/sum(valor) from cases where ok",
         "select sum(valor),count(*) from cases where ok and dias=0",
     ]:
         print(d.sql(sql).fetchall(), flush=True)
@@ -197,7 +197,7 @@ def report(d, path, start, end):
                 ),
                 (
                     "Prazos",
-                    "Dias corridos desde a emissão SE1. Valor recebido pondera a média. O cenário é uma análise de sensibilidade, sem mudança na Gold.",
+                    "Dias corridos desde a emissão SE1. Valor recebido pondera a média. Apenas os pesos oficiais publicados na Gold entram no prazo.",
                 ),
                 (
                     "Hipótese ES × CP",
@@ -264,10 +264,9 @@ def report(d, path, start, end):
         )
         sheet(
             "Prazos",
-            """select coalesce(mes,'Total') as periodo,decisao,count(*) baixas,sum(valor) montante,sum(valor*dias)/sum(valor) prazo_dias
-  from (select *,strftime(dia,'%Y-%m') mes from cases) c cross join (values ('Oficial'),('Simulação · ES de CP com título conciliado')) v(decisao)
-  where ok or (decisao<>'Oficial' and cp_only and diff=0 and dias>=0 and situacao like 'Revisar estorno%')
-  group by grouping sets ((mes,decisao),(decisao)) order by 1,2""",
+            """select coalesce(mes,'Total') as periodo,count(*) baixas,sum(valor) montante,sum(valor*dias)/sum(valor) prazo_dias
+  from (select *,strftime(dia,'%Y-%m') mes from cases where ok)
+  group by grouping sets ((mes),()) order by 1""",
         )
         sheet(
             "Baixas",
@@ -279,13 +278,13 @@ def report(d, path, start, end):
         sheet(
             "Estornos",
             """select rid,documento,filial,serie,codigo,loja,parcela,nome,dia,valor,sequencia,tipos,markers marcadores,cp_only somente_cp,
-  valor_titulo,liq soma_conferida,diff diferenca,finding from cases where situacao like 'Revisar estorno%' order by nome,documento,dia""",
+  valor_titulo,liq soma_conferida,diff diferenca,finding from cases where markers>0 order by nome,documento,dia""",
         )
         sheet(
             "Histórico dos títulos",
             """select g.rid,g.documento,g.filial,g.serie,g.codigo,g.loja,g.parcela,g.dia,g.tipo,g.motivo,g.sequencia,g.recpag,g.banco,g.valor,g.situacao,
-  m.candidates candidatos,m.origem,m.oid movimento_origem,m.original_day data_origem
-  from g left join marks m using(rid) where g.chave in (select chave from cases where situacao like 'Revisar estorno%') order by g.chave,g.dia,g.sequencia,g.tipo""",
+  g.estornado_por,g.estorna,g.tipo_estornado,m.candidates candidatos,m.origem,m.oid movimento_origem,m.original_day data_origem
+  from g left join marks m using(rid) where g.chave in (select chave from cases where markers>0) order by g.chave,g.dia,g.sequencia,g.tipo""",
         )
         sheet(
             "Outros movimentos R",

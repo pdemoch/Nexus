@@ -11,6 +11,6 @@ function bankPanel(data,metric){
  }
  return '<details class="cashBridge"><summary>Baixas por banco <span>'+money(totals.gross)+' em baixas · '+money(totals.excluded)+' fora do '+metric+'</span></summary>'+
   '<p>Baixas positivas VL e BL com banco informado e direção de '+direction+'. O bruto inclui baixas que podem ter sido estornadas. Não representa o saldo líquido do extrato.</p>'+
-  '<p>'+(scoped?'Recorte dos títulos identificados pelos filtros. Limpe os filtros para incluir baixas sem vínculo.':'Todas as baixas nessa direção no período, inclusive as sem vínculo fiscal.')+' Abra um banco para conferir os motivos da diferença.</p>'+
+  '<p>'+(scoped?'Baixas bancárias identificadas neste recorte. Os demais ajustes aparecem no histórico do título.':'Todas as baixas nessa direção no período, inclusive as sem vínculo fiscal.')+' Abra um banco para conferir os motivos da diferença.</p>'+
   '<div class="bankBar" aria-hidden="true"><i style="width:'+100*totals.included/totals.gross+'%"></i></div>'+banks.map(line).join('')+'</details>'
 }

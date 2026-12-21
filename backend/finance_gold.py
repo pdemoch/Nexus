@@ -15,6 +15,30 @@ def inputs():
     return {**inventory(), CAT: CAT.stat().st_mtime_ns}
 
 
+def link_reversals(db):
+    """Pair only unique, dated SE5 reversals within the same receivable."""
+    db.execute("""
+        create temp table reversal_pairs as
+        with candidates as (
+            select e.rid reversal_id, o.rid original_id, o.tipo original_type,
+                   count(*) over (partition by e.rid) originals,
+                   count(*) over (partition by o.rid) reversals
+            from base e join base o
+              on e.chave=o.chave and e.sequencia=o.sequencia and e.valor=o.valor
+              and e.dia>=o.dia
+            where e.rota='PMR' and o.rota='PMR' and e.tipo='ES'
+              and e.recpag='P' and o.recpag='R' and e.valor>0
+              and nullif(trim(e.sequencia),'') is not null
+              and ((o.tipo in ('CP','BA') and nullif(trim(e.banco),'') is null
+                    and nullif(trim(o.banco),'') is null)
+                or (o.tipo in ('VL','BL') and nullif(trim(e.banco),'') is not null
+                    and e.banco=o.banco))
+        )
+        select reversal_id,original_id,original_type from candidates
+        where originals=1 and reversals=1
+    """)
+
+
 def build():
     state = json.loads(Path("/silver/reports.json").read_text())
     if any(str(r) not in state or state[str(r)]["errors"] for r in SOURCES):
@@ -77,17 +101,24 @@ def build():
           select 'PMP',f1_filial,f1_serie,f1_doc,f1_fornece,f1_loja,f1_emissao,
           string_agg(distinct d1_tp,'|' order by d1_tp) from s589 group by all
         """)
+        link_reversals(db)
         db.execute(f"""
         copy (
           with risco as (
-            select distinct chave from base where tipo in ('ES','E2','V2') and chave is not null
+            select distinct chave from base b left join reversal_pairs p on b.rid=p.reversal_id
+            where b.tipo in ('ES','E2','V2') and chave is not null and p.reversal_id is null
           )
-          select b.*,t.produtos,risco.chave is not null revisar,dia-(case when b.rota='PMR' then titulo else emissao end) dias,
-            case when tratamento not in ('Candidato PMR','Candidato PMP') then tratamento
+          select b.*,t.produtos,orig.reversal_id estornado_por,rev.original_id estorna,
+            rev.original_type tipo_estornado,risco.chave is not null revisar,dia-(case when b.rota='PMR' then titulo else emissao end) dias,
+            case when orig.reversal_id is not null then 'Lançamento estornado'
+                 when rev.original_id is not null then 'Estorno de '||rev.original_type
+                 when tratamento not in ('Candidato PMR','Candidato PMP') then tratamento
                  when risco.chave is not null then 'Revisar estorno ou carteira descontada'
                  when emissao is null or dias is null or dias<0 then 'Revisar emissão'
                  else 'Incluído' end situacao
           from base b left join risco on b.chave=risco.chave
+          left join reversal_pairs orig on b.rid=orig.original_id
+          left join reversal_pairs rev on b.rid=rev.reversal_id
           left join tipos_nf t on b.rota=t.destino and b.filial=t.f2_filial and b.serie=t.f2_serie
           and b.nf=t.f2_doc and b.codigo=t.f2_cliente and b.loja=t.f2_loja and b.emissao=t.f2_emissao
         ) to '{tmp}' (format parquet,compression zstd)
@@ -97,7 +128,7 @@ def build():
             f"""select count(*),sum(valor),count(distinct rid),
           countif(situacao='Incluído' and (codigo='{INTERNAL_CODE}' or tipo not in ('VL','BL') or motivo='CMP'
           or nullif(trim(banco),'') is null or recpag is distinct from if(rota='PMR','R','P')
-          or dias is null or dias<0 or valor<=0 or rota is null))
+          or revisar or estornado_por is not null or dias is null or dias<0 or valor<=0 or rota is null))
           from read_parquet(?)""",
             [str(tmp)],
         ).fetchone()

@@ -259,7 +259,7 @@ def payment_dossier(p: Dossier):
 
 def _dossier(p: Dossier, pay):
     with connection(pay) as db:
-        prepare_base(db, p, audit=True, pay=pay)
+        start, end = prepare_base(db, p, audit=True, pay=pay)
         if p.group:
             g = p.group
             sql = (
@@ -295,7 +295,11 @@ def _dossier(p: Dossier, pay):
             group by all order by included desc,bruto desc,tipo,motivo,especie""",
             [],
         )
-        return {"summary": summary, "groups": groups}
+        return {
+            "summary": summary,
+            "groups": groups,
+            "banks": None if pay else bank_breakdown(db, p, start, end, pay),
+        }
 
 
 @router.post("/pmr")
@@ -507,9 +511,11 @@ def title_totals(history, pay):
 
     paid = compensation = discount = zero
     for row in history:
+        if row.get("estornado_por") is not None:
+            continue
         value = Decimal(str(row["valor"] or 0))
         kind = row["tipo"]
-        if kind in ("VL", "BL") and row["motivo"] != "CMP" and (row["banco"] or "").strip() and row["recpag"] == "R":
+        if kind in ("VL", "BL") and value > 0 and row["motivo"] != "CMP" and (row["banco"] or "").strip() and row["recpag"] == "R":
             paid += value
         elif kind == "CP" or (kind == "BA" and row["motivo"] == "CMP"):
             compensation += value
@@ -531,7 +537,7 @@ def _title(p: Title, pay):
         prepare_base(db, q, p.key, audit=True, pay=pay)
         history = rows(
             db,
-            """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,banco,recpag,
+            """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,banco,recpag,estornado_por,estorna,tipo_estornado,
         case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
         else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
         emissao,titulo,vencimento,contratado,coalesce(applied_days,dias) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
