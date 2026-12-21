@@ -149,7 +149,19 @@ def export(db, pay):
         write_book(
             path,
             cur,
-            [{"name": m[0], "type": str(m[1])} for m in cur.description],
+            [
+                {
+                    "name": m[0] if pay else {
+                        "contratado": "vencimento_cadastrado",
+                        "vencimento": "vencimento_real",
+                        "previsto": "dias_ate_vencimento_cadastrado",
+                        "venc": "dias_ate_vencimento_real",
+                        "atraso": "dias_apos_vencimento_real",
+                    }.get(m[0], m[0]),
+                    "type": str(m[1]),
+                }
+                for m in cur.description
+            ],
             "silver",
         )
         return FileResponse(

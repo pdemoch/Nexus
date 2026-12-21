@@ -184,3 +184,11 @@ No PMR, usar apenas entradas VL ou BL positivas em banco com R e vínculo comerc
 ## Proposta em avaliação · leitura do PMR
 
 Separar o prazo realizado (emissão SE1 até entrada SE5) das duas referências de vencimento. Para as mesmas baixas e pesos, mostrar a contribuição do prazo até E1_VENCTO, da diferença entre E1_VENCREA e E1_VENCTO e do desvio entre entrada e E1_VENCREA. Não inferir renegociação, atraso contratual ou inadimplência apenas por divergência das datas. Confirmar com o financeiro como os vencimentos são mantidos antes de classificar pontualidade. Preservar a média ponderada sem arredondamentos intermediários.
+
+## PMR · definições comerciais confirmadas
+
+O objetivo é medir entradas bancárias efetivas de vendas de produtos. A classificação comercial dos itens deve ser validada com o financeiro. O tipo do item sozinho não prova venda. A aba Escopo de produtos da auditoria identifica exceções em relação a notas normais de itens PA e ME, sem alterar a Gold. Não ratear baixas mistas sem vínculo confiável.
+
+Os campos E1_VENCTO e E1_VENCREA podem ser alterados. Mostrar vencimento cadastrado e vencimento real como referências atuais. Não inferir prazo contratado original ou prorrogação. A pontualidade usa apenas a comparação com o vencimento real disponível na consulta. Para reconstruir o acordo original, é necessário um histórico de alterações ou outra fonte que registre o vencimento inicial.
+
+Não há meta aprovada para 2027. Até aprovação, não atribuir faixas de desempenho ou cores de atingimento ao PMR.

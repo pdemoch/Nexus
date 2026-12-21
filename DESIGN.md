@@ -58,3 +58,5 @@ Edge em desktop e largura de 390 px. Verificados foco, teclado, seleção do nó
 Removidas a página Integridade e a Gold da visão geral. Nos painéis financeiros, usar aberturas em linha para banco e motivos, com bruto e componentes identificados por texto. Validados no Edge o teclado, movimento reduzido e largura de 390 px, os dois indicadores, o retorno da rota antiga e Extrações. Axe sem ocorrências nessas telas. Detector Impeccable sem achados.
 
 PMR · Ajustes e estornos em linha no dossiê do cliente. Validados no Edge teclado, abertura bancária, par CP e ES, tela estreita, redução de movimento, vazio e erro. Axe sem ocorrências nessas verificações e detector Impeccable sem achados.
+
+PMR · Vencimentos atuais no painel, dossiê e exportação. Removidas as faixas de desempenho sem meta aprovada. Validados no Edge rótulos, teclado, foco, redução de movimento, largura de 390 px, consulta, vazio, erro e dossiê. Axe e detector Impeccable sem ocorrências nos testes realizados.

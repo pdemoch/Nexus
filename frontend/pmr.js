@@ -91,6 +91,7 @@ async function exportSheet(e,client){
  finally{b.disabled=false;b.textContent='↓ Excel'}
 }
 function measure(v){
+ if(!pay)return days(v)
  return v==null?'—':'<span class="band '+(v<=30?'low':v<=60?'mid':'high')+'">'+days(v)+'</span>'
 }
 function hint(button,html){
@@ -255,7 +256,7 @@ async function detail(key,body,client){
    '<p>O desconto informado na baixa é uma referência. Somamos apenas o lançamento DC no resumo de descontos, sem descontá-lo novamente do valor '+labelsUI.verb+'.</p>'+
    '<h3>'+money(included)+' '+labelsUI.verb+'s no período · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
   body.innerHTML='<h3>'+esc(r.nome)+' · '+esc(r.cnpj)+'</h3><p>'+labelsUI.party+' '+esc(r.codigo)+' / '+esc(r.loja)+' · Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</p>'+
-  '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · Contratual '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
+  '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · '+(pay?'Contratual':'Vencimento cadastrado')+' '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
   breakdown+
   table(['Data','Seq.','Direção e banco','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão '+labelsUI.origin,'Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),bankMovement(x),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.estornado_por!=null?'Estornado · sem peso':x.estorna!=null?'Estorno de '+x.tipo_estornado+' · sem peso':x.peso!=null?labelsUI.amount:pay&&['JR','MT'].includes(x.tipo)&&x.situacao!=='Fora do período'?'Encargo · sem peso adicional':x.situacao)]),'Movimentos do título')+
   (r.nf?'<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
@@ -281,7 +282,7 @@ async function render(){
    (pay?bankPanel(r.banks,metric):'')+
 
    (s.movimentos?'<div class="plots">'+monthlyChart(r.months)+regionalChart(r.regions.sort((a,b)=>b.realizado-a.realizado))+'</div>':'')+'<div id="pmrTip" role="tooltip" hidden></div>'+
-   '<div class="line"><h2>'+(pay?'Fornecedores':'Ranking por razão social')+'</h2><p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p></div>'+
+   '<div class="line"><h2>'+(pay?'Fornecedores':'Ranking por razão social')+'</h2>'+(pay?'<p><span class="low">Até 30 dias</span> · <span class="mid">Mais de 30 até 60</span> · <span class="high">Acima de 60</span></p>':'')+'</div>'+
    (r.items.length?grid(r.items):'<p role="status">Sem '+labelsUI.events+' no período para esta consulta.</p>')+
    '<div class="line"><button id="pPrev">← Anterior</button><span>Página '+(index+1)+'</span><button id="pNext">Próxima →</button></div>'
   if(s.movimentos)bindCharts(r)
@@ -319,6 +320,10 @@ window.renderFinance=kind=>{
   if(params)byRoute.set(metric,{params,index,order,descending})
   metric=kind;pay=kind==='PMP';labelsUI=profiles[kind]
   terms.realizado=listCols.realizado=kind
+  terms.previsto=listCols.previsto=pay?'Contratual':'Vencimento cadastrado'
+  detailCols.contratado=pay?'Venc. contratual':'Venc. cadastrado'
+  detailCols.previsto=pay?'Prazo contratado':'Até o venc. cadastrado'
+  detailCols.atraso=pay?'Atraso (dias)':'Dias após venc. real'
 
   listCols.total=labelsUI.amount
   listCols.segmentos=pay?'Filiais':'Segmento'

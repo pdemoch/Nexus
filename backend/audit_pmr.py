@@ -24,7 +24,7 @@ def prepare(d, start, end):
  create view docs as select distinct filial,serie,nf,codigo,loja,emissao from vl where rota='PMR' and nf is not null;
  create temp table items as
  select f2_filial filial,f2_serie serie,f2_doc nf,f2_cliente codigo,f2_loja loja,f2_emissao emissao,
- f2_tipo,f2_valbrut,d2_item,d2_cod,p.Descricao,p.Tipo as produto,d2_quant,d2_total,
+ f2_tipo,f2_valbrut,d2_tes,d2_item,d2_cod,p.Descricao,p.Tipo as produto,d2_quant,d2_total,
  d2_cliente=f2_cliente and d2_loja=f2_loja and d2_doc=f2_doc as matches
  from read_parquet('/silver/595/*.parquet') s
  join docs b on f2_filial=b.filial and f2_serie=b.serie and f2_doc=b.nf
@@ -196,6 +196,10 @@ def report(d, path, start, end):
                     "Somente VL e BL positivas com banco e R. Bruto antes dos estornos. O peso oficial está em Incluído. Não somar registros de abas diferentes.",
                 ),
                 (
+                    "Escopo de produtos",
+                    "Triagem de baixas incluídas fora do conjunto de notas normais exclusivamente PA e ME. Verificar os itens e a TES. Esta aba não exclui valores do indicador.",
+                ),
+                (
                     "Prazos",
                     "Dias corridos desde a emissão SE1. Valor recebido pondera a média. Apenas os pesos oficiais publicados na Gold entram no prazo.",
                 ),
@@ -236,13 +240,31 @@ def report(d, path, start, end):
         )
         sheet(
             "Vínculos SE1",
-            """select c.rid,c.filial,c.serie,c.documento,c.parcela,c.codigo_se5,c.loja,c.especie,c.titulo,c.contratado,c.vencimento,
+            """select c.rid,c.filial,c.serie,c.documento,c.parcela,c.codigo_se5,c.loja,c.especie,c.titulo,c.contratado vencimento_cadastrado,c.vencimento vencimento_real,
             s.registros,s.confere from cases c join se1_check s using(rid) order by c.rid""",
+        )
+        sheet(
+            "Escopo de produtos",
+            """with profile as (
+            select filial,serie,nf,codigo,loja,emissao,
+                string_agg(distinct d2_tes,', ' order by d2_tes) tes,
+                string_agg(distinct descricao,', ' order by descricao)
+                  filter(where produto not in ('PA','ME')) as outros_itens
+            from items group by all)
+            select rid,nome,codigo,loja,filial,serie,nf,parcela,emissao,dia,valor,dias,
+              natureza as tipo_nf,produtos,tes,outros_itens,
+              case when natureza is distinct from 'N' then 'Verificar tipo fiscal'
+                   when missing>0 or n is null then 'Verificar cadastro'
+                   else 'Verificar tipos de produto' end as decisao
+            from cases left join profile using(filial,serie,nf,codigo,loja,emissao)
+            where ok and (natureza is distinct from 'N' or missing>0 or n is null or
+                     coalesce(produtos,'') not in ('PA','ME','ME|PA'))
+            order by valor desc""",
         )
         sheet(
             "Pontualidade",
             """select strftime(dia,'%Y-%m') mes,
-             case when vencimento is null then 'Sem vencimento' when dia<vencimento then 'Antecipado' when dia=vencimento then 'No dia' else 'Em atraso' end situacao,
+             case when vencimento is null then 'Sem vencimento' when dia<vencimento then 'Antes do vencimento real' when dia=vencimento then 'No vencimento real' else 'Após vencimento real' end situacao,
              count(*) baixas,sum(valor) montante,sum(dias*valor)/sum(valor) prazo_dias,sum((dia-vencimento)*valor)/sum(valor) desvio_dias
              from cases where ok group by all order by mes,situacao""",
         )
@@ -271,7 +293,7 @@ def report(d, path, start, end):
         sheet(
             "Baixas",
             """select rid,finding,valor,ok incluido,dia,dias,banco,tipo,motivo,especie,filial,serie,documento,parcela,sequencia,
-  codigo_se5,fornecedor_se5,loja,nome_se5,classe,vinculos_se1,vinculos_se2,titulo,valor_titulo,contratado,vencimento,
+  codigo_se5,fornecedor_se5,loja,nome_se5,classe,vinculos_se1,vinculos_se2,titulo,valor_titulo,contratado vencimento_cadastrado,vencimento vencimento_real,
   nf,emissao,natureza,valor_nf,n itens,mismatch itens_divergentes,missing sem_produto,produtos,regional,canal,gerente_nome,coordenador_nome,executivo_nome
   from cases order by ok,dia,rid""",
         )
