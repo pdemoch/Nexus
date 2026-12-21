@@ -39,3 +39,5 @@ Em [Financeiro](http://localhost:5174/#financeiro), escolha o PMR e aplique os f
 Em Critérios e filtros, marque os tipos que terão peso. Use os grupos abaixo para restringir os registros e clique em Gerar PMR. Restaurar caixa seleciona VL e BL. Tipos adicionais geram uma simulação. As descrições editadas ficam apenas no navegador. O tipo de produto seleciona a nota inteira quando algum item corresponde.
 
 Escolha os meses e, se desejar, pesquise um cliente ou documento. O PMR usa exclusivamente a média dos dias da emissão do título até a baixa, ponderada pelo valor recebido. O painel e o Excel usam a mesma regra, sem seleção de cenários. Abra a linha do cliente e depois a nota para conferir a movimentação completa e os itens. Passe o mouse ou use Tab sobre os gráficos.
+
+No PMR, abra um cliente, selecione um tipo de baixa e expanda o documento. A coluna Efeito no PMR indica a participação de cada grupo. Conferir vínculo abre o movimento sem associar um título incerto. Ao atualizar uma instalação anterior, recrie a Gold antes da API para disponibilizar as colunas de auditoria.

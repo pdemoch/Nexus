@@ -53,3 +53,13 @@
 .trend button{min-width:0;flex:1 1 0;font-size:clamp(10px,calc(18cqi / var(--months)),14px);white-space:nowrap}
 .trend b{font-variant-numeric:tabular-nums}
 @container (max-width:350px){.trend button span{writing-mode:vertical-rl}.trend{height:250px}.plotScroll{max-height:none}}
+
+.dossierLead{display:flex;align-items:center;flex-wrap:wrap;gap:10px 24px;padding:14px 0;border-block:1px solid var(--line)}
+.dossierLead strong{font:600 30px Oxanium;color:var(--mint)}
+.dossierLead p,.auditNote{font-size:14px;color:var(--soft);margin:4px 0}
+#pmrResults .inset small{display:block;margin-top:4px;font-size:13px}
+#pmrResults [data-group]::before{content:"＋ ";color:var(--mint)}
+#pmrResults [data-group][aria-expanded=true]::before{content:"− "}
+#pmrResults .inset [aria-label^="Auditoria"] td{white-space:normal;line-height:1.35}
+#pmrResults .inset h4{margin:4px 0 12px}
+#pmrResults .inset .inset .inset{background:#081924;border-color:var(--mint)}

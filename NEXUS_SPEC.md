@@ -142,3 +142,7 @@ Como no Nexus original, o vínculo SE5 → SE1 → SF2 é obrigatório antes de 
 ### PMR único
 
 O painel usa exclusivamente recebimentos VL e BL elegíveis na data do movimento. Busca de clientes, ranking, linhas por cliente e Excel exigem entrada no período. Preservar a trilha completa do título no detalhe, incluindo descontos e compensações sem peso no PMR. Manter a revisão conservadora por título para ES, E2 e V2 até validar o pareamento. A API rejeita parâmetros de cenário e de seleção de tipos para o peso. A Gold define uma única elegibilidade. Dividir a soma dos produtos de cada valor recebido pelos dias entre E1_EMISSAO e E5_DATA pela soma dos valores recebidos. Não deduzir DC novamente, somar compensações ao caixa ou repetir baixa por item. Prazos de vencimento são referências contratuais. O gráfico deve distribuir os meses pelo espaço disponível.
+
+### Dossiê do cliente
+
+O cliente abre os movimentos do recorte agrupados por tipo da SE5, motivo de baixa, espécie e inclusão no PMR. O valor lançado é informativo. Somente pesos elegíveis compõem o total recebido e a média. Manter o ranking e o Excel restritos aos recebimentos. Associar pendências pelo código e loja do cliente na SE5, sem inferir título, nota ou peso. Excluir a rota exclusiva de pagamentos. Abrir grupos sob demanda e mostrar o histórico do título além do período quando existir vínculo único.

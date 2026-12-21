@@ -40,7 +40,8 @@ def build():
             where nullif(a1_cgc,'') is not null group by 1)
         select a.rid,a.e5_data dia,a.e5_valor valor,a.e5_vldesco desconto_informado,a.e5_tipodoc tipo,a.e5_motbx motivo,
         a.e5_numero documento,a.e5_filial filial,a.e5_prefixo serie,a.e5_tipo especie,
-        a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,
+        a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,a.classe,
+        a.e5_cliente codigo_se5,c.a1_nome nome_se5,r.copies vinculos_se1,
         case when a.classe='Somente receber' then 'PMR' when a.classe='Somente pagar' then 'PMP' end rota,
         case when rota='PMR' then a.e5_cliente else a.e5_clifor end codigo,
         case when rota='PMR' then c.a1_nome else f.a2_nome end nome,

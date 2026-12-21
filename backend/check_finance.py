@@ -51,7 +51,7 @@ def check():
 
 
 def check_pmr():
-    from pmr import Query, Title, connection, pmr, title
+    from pmr import Breakdown, Dossier, Query, Title, connection, dossier, pmr, title
 
     with connection() as db:
         invalid, lost, pmp_delta = db.sql("""
@@ -76,7 +76,7 @@ def check_pmr():
         not row["movimentos"] or not row["total"] for row in result["items"]
     ):
         raise ValueError("PMR de caixa com linhas sem recebimento")
-    if "comparison" in result or {"mode","types"} & Query.model_fields.keys():
+    if "comparison" in result or {"mode", "types"} & Query.model_fields.keys():
         raise ValueError("O PMR não deve oferecer cenários alternativos")
     for group in ("months", "regions"):
         if sum(r["total"] for r in result[group]) != result["summary"]["total"]:
@@ -88,7 +88,22 @@ def check_pmr():
             raise ValueError(key)
     if not title(Title(key=sample[0][-1]))["products"]:
         raise ValueError("NF sem itens")
-    print("PMR ponderado, totais e itens OK")
+    top = result["items"][0]
+    request = Dossier(start=period, end=period, client=top["cliente"])
+    audit = dossier(request)
+    groups = audit["groups"]
+    if (
+        audit["summary"]["total"] != top["total"]
+        or sum(g["recebido"] or 0 for g in groups) != top["total"]
+        or sum(g["quantidade"] for g in groups if g["included"]) != top["movimentos"]
+        or sum(g["quantidade"] for g in groups) != audit["summary"]["registros"]
+        or any(g["recebido"] is not None for g in groups if not g["included"])
+    ):
+        raise ValueError("Dossiê divergente do ranking")
+    request.group = Breakdown(**groups[0])
+    if len(dossier(request)["items"]) != min(groups[0]["quantidade"], 25):
+        raise ValueError("Detalhamento do grupo incompleto")
+    print("PMR ponderado, totais, dossiê e itens OK")
 
 
 if __name__ == "__main__":

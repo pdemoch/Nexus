@@ -128,14 +128,14 @@ def export(db):
         raise
 
 
-def prepare_base(db, p: Query, key=None):
+def prepare_base(db, p: Query, key=None, audit=False):
     start = date.fromisoformat(p.start + "-01")
     end = date.fromisoformat(p.end + "-01")
     end = end.replace(day=monthrange(end.year, end.month)[1])
     if end < start:
         raise HTTPException(422)
     args = [start, end, p.search]
-    where = """rota='PMR' and dia between ? and ? and contains(lower(concat_ws(' ',nome,cnpj,codigo,documento,nf)),lower(?))"""
+    where = """dia between ? and ? and contains(lower(concat_ws(' ',nome,cnpj,codigo,documento,nf)),lower(?))"""
     for k, v in p.filters.items():
         if k == "produtos" and len(v) <= 100:
             if v:
@@ -156,14 +156,96 @@ def prepare_base(db, p: Query, key=None):
     if key is not None:
         where += " and chave=?"
         args.append(key)
+    source = "gold"
+    if audit:
+        # Atribuição pelo cadastro oficial do código e loja da SE5.
+        # Pendências mantêm a chave nula e nunca recebem peso.
+        db.execute("""create temp view auditoria as select * replace(
+            codigo_se5 as codigo, nome_se5 as nome,
+            case when rota is null then classe
+                 when situacao='Incluído' and (nullif(trim(nf),'') is null or emissao is null)
+                 then 'Sem nota fiscal' else situacao end as situacao,
+            case when rota is null then null else titulo end as titulo,
+            case when rota is null then null else vencimento end as vencimento,
+            case when rota is null then null else emissao end as emissao,
+            case when rota is null then null else nf end as nf,
+            case when rota is null then null else valor_titulo end as valor_titulo,
+            case when rota is null then null else contratado end as contratado
+        ) from movimentos where rota='PMR' or (rota is null and nome_se5 is not null)""")
+        source = "auditoria"
+    else:
+        where = "rota='PMR' and " + where
     db.execute(
         f"""create temp table base as
         select *,{name} cliente,titulo inicio_prazo,
                case when situacao='Incluído' then valor end peso
-        from gold where {where}""",
+        from {source} where {where}""",
         args,
     )
     return start, end
+
+
+def page_rows(db, p, sql, fallback, tie, args):
+    headers = [
+        m[0] for m in db.execute(f"select * from ({sql}) limit 0", args).description
+    ]
+    sort = p.sort if p.sort in headers else fallback
+    direction = "desc" if p.desc else "asc"
+    items = rows(
+        db,
+        f'select * from ({sql}) order by "{sort}" {direction} nulls last,{tie} limit 26 offset ?',
+        [*args, 25 * p.page],
+    )
+    return {"items": items[:25], "more": len(items) > 25}
+
+
+class Breakdown(BaseModel):
+    tipo: str | None
+    motivo: str | None
+    especie: str | None
+    included: bool
+
+
+class Dossier(Query):
+    client: str = Field(min_length=1, max_length=512)
+    group: Breakdown | None = None
+
+
+@router.post("/pmr/dossier")
+def dossier(p: Dossier):
+    with connection() as db:
+        prepare_base(db, p, audit=True)
+        if p.group:
+            g = p.group
+            sql = (
+                DETAIL
+                + """,chave,rid,documento,classe,vinculos_se1,desconto_informado
+                from base where tipo is not distinct from ?
+                and motivo is not distinct from ? and especie is not distinct from ?
+                and (peso is not null)=?"""
+            )
+            return page_rows(
+                db, p, sql, "dia", "rid", [g.tipo, g.motivo, g.especie, g.included]
+            )
+        summary = rows(
+            db,
+            f"""select {STATS},count(*) registros,
+            countif(chave is null) pendentes,
+            count(distinct chave) filter(where peso is not null) titulos,
+            count(distinct (filial,serie,nf,codigo,loja)) filter(where peso is not null) notas
+            from base""",
+            [],
+        )[0]
+        groups = rows(
+            db,
+            """select tipo,motivo,especie,peso is not null as included,
+            count(*) quantidade, sum(valor) bruto,sum(peso) recebido,
+            countif(chave is null) pendentes,
+            string_agg(distinct situacao,' · ' order by situacao) decisoes
+            from base group by all order by included desc,bruto desc,tipo,motivo,especie""",
+            [],
+        )
+        return {"summary": summary, "groups": groups}
 
 
 @router.post("/pmr")
@@ -204,21 +286,10 @@ def pmr(p: Query):
             from base group by cliente"""
             fallback = "total"
             tie = "cliente"
-        headers = [
-            m[0] for m in db.execute(f"select * from ({sql}) limit 0").description
-        ]
-        sort = p.sort if p.sort in headers else fallback
-        direction = "desc" if p.desc else "asc"
-        items = rows(
-            db,
-            f'select * from ({sql}) order by "{sort}" {direction} nulls last,{tie} limit 26 offset ?',
-            [25 * p.page],
-        )
         return {
             **groups,
             "summary": summary,
-            "items": items[:25],
-            "more": len(items) > 25,
+            **page_rows(db, p, sql, fallback, tie, []),
             "reasons": reasons,
             "updated": DEST.stat().st_mtime,
         }
@@ -233,14 +304,14 @@ class Title(BaseModel):
 def title(p: Title):
     with connection() as db:
         q = p.query or Query(start="1000-01", end="9999-12")
-        prepare_base(db, q, p.key)
+        prepare_base(db, q, p.key, audit=True)
         history = rows(
             db,
             """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,
         case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
         else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
         emissao,titulo,vencimento,contratado,coalesce(applied_days,dia-titulo) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
-        cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from gold left join (select rid,situacao decisao,peso,dias applied_days from base) using(rid)
+        cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from movimentos left join (select rid,situacao decisao,peso,dias applied_days from base) using(rid)
         where chave=? and rota='PMR' order by dia,sequencia,rid""",
             [q.start, q.end, p.key],
         )

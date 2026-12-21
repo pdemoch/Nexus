@@ -113,7 +113,7 @@ function bindCharts(r){
  }
 }
 const listCols={cliente:'Razão social',codigos:'Códigos',segmentos:'Segmento',movimentos:'Baixas',total:'Recebido',...terms}
-const detailCols={nota:'NF / documento',parcela:'Parcela',titulo:'Emissão do título',dia:'Recebimento',valor:'Recebido',realizado:'Prazo',especie:'Espécie',produtos:'Tipos de produto',cnpj:'CNPJ',codigo:'Cliente',loja:'Loja',filial:'Filial',serie:'Série',emissao:'Emissão NF',valor_titulo:'Valor título',contratado:'Venc. contratual',vencimento:'Venc. real',venc:'Prazo real',previsto:'Prazo contratado',atraso:'Atraso (dias)',tipo:'Tipo',motivo:'Motivo E5',regional:'Regional',segmento:'Segmento',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
+const detailCols={nota:'Documento',parcela:'Parcela',dia:'Movimento',valor:'Valor lançado',peso:'No PMR',realizado:'Prazo',titulo:'Emissão do título',especie:'Espécie',produtos:'Tipos de produto',cnpj:'CNPJ',codigo:'Cliente',loja:'Loja',filial:'Filial',serie:'Série',emissao:'Emissão NF',valor_titulo:'Valor título',contratado:'Venc. contratual',vencimento:'Venc. real',venc:'Prazo real',previsto:'Prazo contratado',atraso:'Atraso (dias)',tipo:'Tipo',motivo:'Motivo E5',regional:'Regional',segmento:'Segmento',gerente_nome:'Gerente',coordenador_nome:'Coordenador',executivo_nome:'Executivo'}
 function display(k,v){
  if(k==='produtos'&&v)return esc(v.split('|').map(t=>describe(k,t)).join(', '))
  if(labels[k])return esc(describe(k,v))
@@ -142,29 +142,68 @@ function expand(b){
  }
  return body
 }
-async function movements(body,client,page=0,sort='',desc=true){
+function reason(g){
+ if(g.included)return 'Entrada de caixa'
+ if(['ES','E2'].includes(g.tipo))return 'Estorno'
+ if(g.tipo==='CP'||g.motivo==='CMP')return 'Compensação sem nova entrada'
+ if(g.tipo==='DC')return 'Desconto sem entrada de caixa'
+ if(g.tipo==='BA')return 'Baixa sem entrada de caixa'
+ return g.decisoes
+}
+async function dossier(body,client){
+ body.innerHTML='<p role="status">Conferindo os movimentos do cliente…</p>'
+ try{
+  const {summary:s,groups}=await api('pmr/dossier',{...params,client})
+  if(!body.isConnected)return
+  const lines=groups.map((g,i)=>[
+   '<button class="link" data-group="'+i+'" aria-expanded="false">'+display('tipo',g.tipo)+'</button>',
+   display('motivo',g.motivo),display('especie',g.especie),fmt(g.quantidade),money(g.bruto),
+   '<span class="'+(g.included?'low':'secondary')+'">'+(g.included?'Entra':'Fora')+'</span><small>'+esc(reason(g))+'</small>'+
+    (g.pendentes?'<small class="mid">'+fmt(g.pendentes)+' sem vínculo único</small>':'')
+  ])
+  body.innerHTML='<div class="line"><h3>'+esc(client)+'</h3><button data-export>↓ Excel dos recebimentos</button></div>'+
+   '<div class="dossierLead"><strong>'+days(s.realizado)+'</strong><div><b>'+money(s.total)+' recebidos</b><p>'+fmt(s.movimentos)+' de '+fmt(s.registros)+' movimentos entram no PMR · '+fmt(s.titulos)+' títulos · '+fmt(s.notas)+' notas</p></div></div>'+
+   '<p>O PMR pondera os dias entre a emissão de cada título e a baixa pelo valor recebido. Abra um tipo de baixa para conferir os documentos.</p>'+
+   table(['Tipo de baixa','Motivo','Espécie do título','Movimentos','Valor lançado','Efeito no PMR'],lines,'Auditoria por tipo e motivo de baixa')+
+   '<p class="auditNote">Os valores lançados podem representar os dois lados de uma compensação. Somar todas as linhas duplicaria valores.'+
+   (s.pendentes?' Há '+fmt(s.pendentes)+' movimentos sem vínculo único. Você pode consultar os dados da SE5 nessas linhas.':'')+'</p>'
+  body.querySelector('[data-export]').onclick=e=>exportSheet(e,client)
+  body.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{
+   const region=expand(b)
+   if(region)movements(region,client,groups[+b.dataset.group])
+  })
+ }catch{body.innerHTML='<p role="alert">Não foi possível consultar o dossiê. Reabra a linha para tentar novamente.</p>'}
+}
+function pending(body,r){
+ body.innerHTML='<h4>Movimento sem vínculo único · SE5</h4><p>'+esc(r.classe)+' · '+fmt(r.vinculos_se1||0)+' títulos candidatos na SE1. Este lançamento fica fora do PMR.</p>'+
+ '<p>Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+' · Sequência '+esc(r.sequencia)+' · Cliente '+esc(r.codigo)+' / '+esc(r.loja)+'</p>'+
+ '<p>'+brDate(r.dia)+' · '+money(r.valor)+' · '+display('tipo',r.tipo)+' · '+display('motivo',r.motivo)+'</p>'
+}
+async function movements(body,client,group,page=0,sort='',desc=true){
  body.innerHTML='<p role="status">Buscando movimentos…</p>'
  try{
-  const r=await api('pmr',{...params,client,page,sort,desc})
+  const r=await api('pmr/dossier',{...params,client,group,page,sort,desc})
   if(!body.isConnected)return
-  body.innerHTML='<h3>'+esc(client)+' · '+fmt(r.summary.registros)+' movimentos</h3><button data-export>↓ Excel do cliente</button>'+grid(r.items,true,sort,desc)+
+  body.innerHTML='<h4>'+display('tipo',group.tipo)+' · '+fmt(group.quantidade)+' movimentos · '+esc(reason(group))+'</h4>'+grid(r.items,true,sort,desc)+
    '<div class="line"><button data-prev>Anterior</button><span>Página '+(page+1)+'</span><button data-next>Próxima</button></div>'
-  body.querySelector('[data-export]').onclick=e=>exportSheet(e,client)
   const prev=body.querySelector('[data-prev]'),next=body.querySelector('[data-next]')
   prev.disabled=!page;next.disabled=!r.more
-  prev.onclick=()=>movements(body,client,page-1,sort,desc)
-  next.onclick=()=>movements(body,client,page+1,sort,desc)
-  body.querySelectorAll('[data-pmrsort]').forEach(b=>b.onclick=()=>movements(body,client,0,b.dataset.pmrsort,b.dataset.pmrsort===sort?!desc:true))
+  prev.onclick=()=>movements(body,client,group,page-1,sort,desc)
+  next.onclick=()=>movements(body,client,group,page+1,sort,desc)
+  body.querySelectorAll('[data-pmrsort]').forEach(b=>b.onclick=()=>movements(body,client,group,0,b.dataset.pmrsort,b.dataset.pmrsort===sort?!desc:true))
   body.querySelectorAll('[data-openpmr]').forEach(b=>b.onclick=()=>{
    const region=expand(b)
-   if(region)detail(r.items[+b.dataset.openpmr].chave,region,client)
+   if(!region)return
+   const row=r.items[+b.dataset.openpmr]
+   if(row.chave)detail(row.chave,region,client)
+   else pending(region,row)
   })
  }catch{body.innerHTML='<p role="alert">Falha ao buscar movimentos. Reabra a linha para tentar novamente.</p>'}
 }
 function grid(items,client=false,sorted=order,down=descending){
  const cols=client?detailCols:listCols
  const heads=Object.entries(cols).map(([k,v])=>'<button data-pmrsort="'+k+'">'+v+(k===sorted?(down?' ↓':' ↑'):' ↕')+'</button>')
- return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" aria-expanded="false" data-openpmr="'+i+'">'+esc(r[k])+'</button>')),client?'Movimentos':'Clientes')
+ return table(heads,items.map((r,i)=>Object.keys(cols).map((k,j)=>j?display(k,r[k]):'<button class="link" aria-expanded="false" data-openpmr="'+i+'">'+esc(r[k]||'Sem número')+(client&&!r.chave?'<small class="mid">Conferir vínculo</small>':'')+'</button>')),client?'Movimentos':'Clientes')
 }
 async function detail(key,body,client){
  body.textContent='Consultando nota e baixas…'
@@ -179,15 +218,15 @@ async function detail(key,body,client){
   const included=sum(h.filter(x=>x.peso!=null))
   const balance=r.valor_titulo-vl-cp-dc
   const breakdown='<h3>Histórico completo do título</h3><p>Baixas VL/BL '+money(vl)+' · Compensações CP e BA/CMP '+money(cp)+' · Descontos DC '+money(dc)+'</p>'+
-   (r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Valores brutos antes de reversões.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
+   (!r.nf?'<p>Sem nota fiscal de saída vinculada. Este título não entra no PMR.</p>':r.revisar?'<p>Título em revisão por estorno ou carteira descontada. Valores brutos antes de reversões.</p>':r.valor_titulo!=null?'<p>Diferença a conferir '+money(balance)+' · Título menos os três grupos acima. Outros lançamentos podem existir. Essa diferença não comprova saldo em aberto.</p>':'')+
    '<p>O desconto informado na baixa é uma referência. Somamos apenas o lançamento DC no resumo de descontos, sem descontá-lo novamente do valor recebido.</p>'+
    '<h3>'+money(included)+' recebidos no período · '+brDate(params.start)+' a '+brDate(params.end)+'</h3>'
   body.innerHTML='<h3>'+esc(r.nome)+' · '+esc(r.cnpj)+'</h3><p>Cliente '+esc(r.codigo)+' / '+esc(r.loja)+' · Filial '+esc(r.filial)+' · Série '+esc(r.serie)+' · Documento '+esc(r.documento)+' · Parcela '+esc(r.parcela||'Única')+'</p>'+
   '<p>Título '+money(r.valor_titulo)+' · Emissão '+brDate(r.titulo)+' · Contratual '+brDate(r.contratado)+' · Vencimento real '+brDate(r.vencimento)+'</p>'+
   breakdown+
-  table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão do título','Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.situacao==='Fora do período'?x.situacao:x.peso!=null?'Recebido':'Sem entrada de caixa')]),'Movimentos do título')+
-  '<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
-  (products.length?table(['Item','Código','Descrição · 152','Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>')
+  table(['Data','Seq.','Tipo','Motivo','Valor do movimento','Desconto informado','Caixa no período','Dias desde a emissão do título','Situação'],h.map(x=>[brDate(x.dia),esc(x.sequencia),display('tipo',x.tipo),display('motivo',x.motivo),money(x.valor),Number(x.desconto_informado)?money(x.desconto_informado):'—',display('peso',x.peso),days(x.dias),esc(x.peso!=null?'Recebido':x.situacao)]),'Movimentos do título')+
+  (r.nf?'<h3>Nota fiscal '+esc(r.nf||'—')+' · '+brDate(r.emissao)+' · '+money(r.valor_nf)+'</h3>'+
+  (products.length?table(['Item','Código','Descrição · 152','Tipo','Lote','Un.','Quantidade','Unitário calculado','Total'],products.map(x=>[esc(x.item),esc(x.codigo),esc(x.descricao||'Sem cadastro'),display('produtos',x.produto),esc(x.lote),esc(x.unidade),fmt(x.quantidade),x.unitario==null?'—':x.unitario.toLocaleString('pt-BR',{maximumFractionDigits:8}),money(x.total)]),'Itens da nota'):'<p>Sem itens vinculados com segurança.</p>'):'')
 
  }catch{body.textContent='Não foi possível abrir o documento.'}
 }
@@ -227,7 +266,7 @@ async function render(){
   })
   all('[data-openpmr]').forEach(b=>b.onclick=()=>{
    const body=expand(b)
-   if(body)movements(body,r.items[+b.dataset.openpmr].cliente)
+   if(body)dossier(body,r.items[+b.dataset.openpmr].cliente)
   })
  }catch(e){if(token===serial)content.innerHTML='<p role="alert">Falha ao consultar o PMR. Confira o período e tente novamente.</p>'}
 }
