@@ -42,15 +42,19 @@ def build():
         a.e5_numero documento,a.e5_filial filial,a.e5_prefixo serie,a.e5_tipo especie,
         a.e5_parcela parcela,a.e5_loja loja,a.e5_seq sequencia,a.tratamento,a.classe,
         a.e5_cliente codigo_se5,c.a1_nome nome_se5,r.copies vinculos_se1,
+        a.e5_clifor fornecedor_se5,f.a2_nome fornecedor_nome_se5,p.copies vinculos_se2,
         case when a.classe='Somente receber' then 'PMR' when a.classe='Somente pagar' then 'PMP' end rota,
         case when rota='PMR' then a.e5_cliente else a.e5_clifor end codigo,
         case when rota='PMR' then c.a1_nome else f.a2_nome end nome,
         case when rota='PMR' then r.issued else p.issued end emissao,
         case when rota='PMR' then r.opened else p.opened end titulo,
         case when rota='PMR' then r.actual_due else p.actual_due end vencimento,
-        c.a1_cgc cnpj,c.segmento,h.regional,h.canal,h.gerente_nome,h.coordenador_nome,h.executivo_nome,
+        case when rota='PMP' then f.a2_cgc else c.a1_cgc end cnpj,c.segmento,h.regional,h.canal,h.gerente_nome,h.coordenador_nome,h.executivo_nome,
         coalesce(sc.status_cliente,'SEM STATUS') status_cliente,
-        r.due_date contratado,r.title_value valor_titulo,r.gross valor_nf,r.invoice_number nf,
+        case when rota='PMP' then p.due_date else r.due_date end contratado,
+        case when rota='PMP' then p.title_value else r.title_value end valor_titulo,
+        case when rota='PMP' then p.gross else r.gross end valor_nf,
+        case when rota='PMP' then p.invoice_number else r.invoice_number end nf,
         case when rota is not null then to_json([rota,filial,serie,doc(documento),especie,coalesce(parcela,''),codigo,loja]) end chave
         from financial_review a join receber r using(rid) join pagar p using(rid)
         left join cad.clientes c on a.e5_cliente=c.a1_cod and a.e5_loja=c.a1_loja
@@ -63,6 +67,9 @@ def build():
           select 'PMR' as destino, f2_filial, f2_serie, f2_doc, f2_cliente, f2_loja, f2_emissao,
           string_agg(distinct coalesce(nullif(p.Tipo,''),'Sem cadastro'),'|' order by coalesce(nullif(p.Tipo,''),'Sem cadastro')) produtos
           from s595 left join cad.produtos p on d2_cod=p.Codigo group by all
+          union all
+          select 'PMP',f1_filial,f1_serie,f1_doc,f1_fornece,f1_loja,f1_emissao,
+          string_agg(distinct d1_tp,'|' order by d1_tp) from s589 group by all
         """)
         db.execute(f"""
         copy (

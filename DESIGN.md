@@ -38,3 +38,5 @@ PMR · Emissão do título ao lado do recebimento. Emissão da NF preservada com
 PMR · 21/12/2026. Curva mensal em largura total acima das regionais e do ranking. Verificado em Edge de 1024 a 1440 px, filtro múltiplo, dicas de cálculo, foco, Escape e expansão. Vazio e erro a 390 px com movimento reduzido. Axe sem violações nas superfícies testadas. Excel de duas regionais reconciliado. Detector Impeccable sem ocorrências após ajuste das linhas de referência do gráfico.
 
 21/12/2026 · PMR para diretoria financeira. Menu expansível, Conceito, barras de volume e linhas com traços distintos. Edge validou seis meses, seleção de séries, navegação recolhida, histórico do navegador, filtros, teclado, expansão, estados vazio e erro em tela estreita com movimento reduzido. Axe e detector Impeccable sem ocorrências nas verificações realizadas.
+
+PMP · 21/12/2026. Perfil financeiro compartilhado. Prazos em dias inteiros nos dois painéis. Verificados em Edge o conceito, filtro por tipo de produto, gráfico mensal, fornecedor, histórico, itens, teclado e troca de indicador. Vazio e erro em largura estreita com movimento reduzido. Axe sem violações nas superfícies verificadas.

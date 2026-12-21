@@ -1,4 +1,4 @@
-#finFilter [hidden],#pmrPanel [hidden]{display:none}
+#pmrPanel [hidden]{display:none}
 #pmrFilters .actions{align-items:end;margin-top:15px}
 #pmrFilters label{min-width:0}
 #pmrFilters label:nth-child(3){flex:1 1 160px}
@@ -16,7 +16,6 @@
 #pmrResults .scroll td{white-space:nowrap}
 #pmrResults .scroll td:first-child{max-width:340px;white-space:normal}
 #pmrResults h2{scroll-margin-top:20px}
-#titleHistory h3{margin-top:24px}
 
 
 .pmrMetrics{padding:14px 0}
@@ -66,12 +65,11 @@
 #pmrResults .decision{font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:4px;cursor:help}
 #pmrTip p{margin:8px 0 0;line-height:1.5}
 @media(max-width:650px){#pmrRegional>div{left:0;right:auto}}
-#finFilter[hidden]{display:none}
-#pmrConcept{margin:0 0 20px;color:var(--soft);line-height:1.55}
-#pmrConcept summary{width:fit-content;padding:6px 0;font-weight:600;cursor:pointer;color:var(--mint)}
-#pmrConcept>div{max-width:90ch;padding:6px 24px;border-left:2px solid #327a80}
-#pmrConcept :is(h2,h3){color:var(--ink);font-size:18px}
-#pmrConcept .formula{color:var(--mint);font-weight:600}
+:is(#pmrConcept,#pmpConcept){margin:0 0 20px;color:var(--soft);line-height:1.55}
+:is(#pmrConcept,#pmpConcept) summary{width:fit-content;padding:6px 0;font-weight:600;cursor:pointer;color:var(--mint)}
+:is(#pmrConcept,#pmpConcept)>div{max-width:90ch;padding:6px 24px;border-left:2px solid #327a80}
+:is(#pmrConcept,#pmpConcept) :is(h2,h3){color:var(--ink);font-size:18px}
+:is(#pmrConcept,#pmpConcept) .formula{color:var(--mint);font-weight:600}
 .comboKey{display:flex;gap:12px 24px;flex-wrap:wrap;font-size:14px;color:var(--soft)}
 .monthly .comboKey button{display:inline-flex;min-height:36px;color:var(--soft);padding:4px;font-size:14px;gap:8px;align-items:center}
 .comboKey button::before{content:"";width:24px;border-top:3px solid currentColor}

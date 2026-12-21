@@ -1,4 +1,4 @@
-"""Painel PMR. As agregações são feitas sobre as baixas, nunca sobre itens."""
+"""Painéis PMR e PMP. As agregações são feitas sobre as baixas, nunca sobre itens."""
 
 from calendar import monthrange
 from datetime import date
@@ -45,11 +45,23 @@ class Query(BaseModel):
     excel: bool = False
 
 
-def connection():
+def connection(pay=False):
     if not DEST.exists():
         raise HTTPException(503)
     db = duckdb.connect(config={"threads": 1, "memory_limit": "280MB"})
-    analytical_view(db)
+    if pay:
+        db.read_parquet(str(DEST)).create_view("ledger")
+        db.execute("""create view movimentos as select * replace(
+            fornecedor_se5 as codigo_se5, fornecedor_nome_se5 as nome_se5,
+            vinculos_se2 as vinculos_se1,
+            produtos as regional, filial as segmento,
+            null as gerente_nome, null as coordenador_nome, null as executivo_nome,
+            null as status_cliente, null as canal
+        ) from ledger where rota='PMP' or (rota is null and fornecedor_nome_se5 is not null
+            and nullif(trim(codigo_se5),'') is null);
+        create view gold as select * from movimentos where rota='PMP'""")
+    else:
+        analytical_view(db)
     return db
 
 
@@ -62,16 +74,25 @@ class Lookup(BaseModel):
 
 @router.post("/pmr/clients")
 def clients(p: Lookup):
-    with connection() as db:
+    return _clients(p, False)
+
+
+@router.post("/pmp/clients")
+def payment_clients(p: Lookup):
+    return _clients(p, True)
+
+
+def _clients(p: Lookup, pay):
+    with connection(pay) as db:
         return rows(
             db,
             """
-           select distinct nome,cnpj from gold where rota='PMR' and nome is not null and situacao='Incluído'
+           select distinct nome,cnpj from gold where rota=? and nome is not null and situacao='Incluído'
            and strftime(dia,'%Y-%m') between ? and ?
            and (len(?::varchar[])=0 or list_contains(?::varchar[],coalesce(nullif(regional,''),'Sem cadastro')))
            and contains(lower(concat_ws(' ',nome,cnpj,codigo)),lower(?))
            order by nome,cnpj limit 15""",
-            [p.start, p.end, p.regions, p.regions, p.term],
+            ["PMP" if pay else "PMR", p.start, p.end, p.regions, p.regions, p.term],
         )
 
 
@@ -102,17 +123,28 @@ def rate(col):
 
 STATS = f"""count(peso) movimentos,sum(peso) total,{rate("dias")} realizado,
 {rate("vencimento-inicio_prazo")} venc,{rate("contratado-inicio_prazo")} previsto"""
-DETAIL = """select cliente,cnpj,codigo,loja,regional,segmento,status_cliente,gerente_nome,coordenador_nome,executivo_nome,
+PARTY = "cliente,cnpj,codigo,loja,regional,segmento,status_cliente,gerente_nome,coordenador_nome,executivo_nome,"
+DETAIL = (
+    "select "
+    + PARTY
+    + """
 filial,serie,coalesce(nf,documento) nota,parcela,emissao,titulo,valor_titulo,valor_nf,contratado,vencimento,dia,valor,peso,
 case when peso is not null then dias end realizado,vencimento-inicio_prazo venc,contratado-inicio_prazo previsto,
 dia-vencimento atraso,produtos,especie,tipo,motivo,situacao,sequencia"""
+)
 
 
-def export(db):
+def export(db, pay):
     temp = TemporaryDirectory()
     try:
-        path = Path(temp.name) / "PMR.xlsx"
-        cur = db.execute(DETAIL + " from base order by dia,rid")
+        path = Path(temp.name) / ("PMP.xlsx" if pay else "PMR.xlsx")
+        columns = DETAIL
+        if pay:
+            columns = columns.replace(
+                PARTY,
+                "cliente as fornecedor,cnpj,codigo,loja,",
+            )
+        cur = db.execute(columns + " from base order by dia,rid")
         write_book(
             path,
             cur,
@@ -121,7 +153,7 @@ def export(db):
         )
         return FileResponse(
             path,
-            filename="PMR.xlsx",
+            filename=path.name,
             headers={"Cache-Control": "no-store"},
             background=BackgroundTask(temp.cleanup),
         )
@@ -130,7 +162,8 @@ def export(db):
         raise
 
 
-def prepare_base(db, p: Query, key=None, audit=False):
+def prepare_base(db, p: Query, key=None, audit=False, pay=False):
+    route = "PMP" if pay else "PMR"
     start = date.fromisoformat(p.start + "-01")
     end = date.fromisoformat(p.end + "-01")
     end = end.replace(day=monthrange(end.year, end.month)[1])
@@ -162,7 +195,7 @@ def prepare_base(db, p: Query, key=None, audit=False):
     if audit:
         # Atribuição pelo cadastro oficial do código e loja da SE5.
         # Pendências mantêm a chave nula e nunca recebem peso.
-        db.execute("""create temp view auditoria as select * replace(
+        db.execute(f"""create temp view auditoria as select * replace(
             codigo_se5 as codigo, nome_se5 as nome,
             case when rota is null then classe
                  when situacao='Incluído' and (nullif(trim(nf),'') is null or emissao is null)
@@ -173,13 +206,13 @@ def prepare_base(db, p: Query, key=None, audit=False):
             case when rota is null then null else nf end as nf,
             case when rota is null then null else valor_titulo end as valor_titulo,
             case when rota is null then null else contratado end as contratado
-        ) from movimentos where rota='PMR' or (rota is null and nome_se5 is not null)""")
+        ) from movimentos where rota='{route}' or (rota is null and nome_se5 is not null)""")
         source = "auditoria"
     else:
-        where = "rota='PMR' and " + where
+        where = f"rota='{route}' and " + where
     db.execute(
         f"""create temp table base as
-        select *,{name} cliente,titulo inicio_prazo,
+        select *,{name} cliente,{"emissao" if pay else "titulo"} inicio_prazo,
                case when situacao='Incluído' then valor end peso
         from {source} where {where}""",
         args,
@@ -215,8 +248,17 @@ class Dossier(Query):
 
 @router.post("/pmr/dossier")
 def dossier(p: Dossier):
-    with connection() as db:
-        prepare_base(db, p, audit=True)
+    return _dossier(p, False)
+
+
+@router.post("/pmp/dossier")
+def payment_dossier(p: Dossier):
+    return _dossier(p, True)
+
+
+def _dossier(p: Dossier, pay):
+    with connection(pay) as db:
+        prepare_base(db, p, audit=True, pay=pay)
         if p.group:
             g = p.group
             sql = (
@@ -254,12 +296,21 @@ def dossier(p: Dossier):
 
 @router.post("/pmr")
 def pmr(p: Query):
-    with connection() as db:
-        start, end = prepare_base(db, p)
+    return _pmr(p, False)
+
+
+@router.post("/pmp")
+def payment_pmr(p: Query):
+    return _pmr(p, True)
+
+
+def _pmr(p: Query, pay):
+    with connection(pay) as db:
+        start, end = prepare_base(db, p, pay=pay)
         # A consulta do título preserva o histórico completo.
         db.execute("delete from base where peso is null")
         if p.excel:
-            return export(db)
+            return export(db, pay)
         summary = rows(
             db,
             f"""select {STATS},count(distinct (filial,serie,nf,codigo,loja))
@@ -297,9 +348,9 @@ def pmr(p: Query):
                 for v in db.execute(
                     """
                 select distinct coalesce(nullif(regional,''),'Sem cadastro')
-                from gold where rota='PMR' and situacao='Incluído' and dia between ? and ?
+                from gold where rota=? and situacao='Incluído' and dia between ? and ?
                 order by 1""",
-                    [start, end],
+                    ["PMP" if pay else "PMR", start, end],
                 ).fetchall()
             ],
             "summary": summary,
@@ -316,18 +367,27 @@ class Title(BaseModel):
 
 @router.post("/pmr/title")
 def title(p: Title):
-    with connection() as db:
+    return _title(p, False)
+
+
+@router.post("/pmp/title")
+def payment_title(p: Title):
+    return _title(p, True)
+
+
+def _title(p: Title, pay):
+    with connection(pay) as db:
         q = p.query or Query(start="1000-01", end="9999-12")
-        prepare_base(db, q, p.key, audit=True)
+        prepare_base(db, q, p.key, audit=True, pay=pay)
         history = rows(
             db,
             """select dia,tipo,motivo,valor,desconto_informado,peso,revisar,
         case when strftime(dia,'%Y-%m') not between ? and ? then 'Fora do período'
         else coalesce(decisao,'Fora dos filtros') end situacao,sequencia,documento,parcela,
-        emissao,titulo,vencimento,contratado,coalesce(applied_days,dia-titulo) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
+        emissao,titulo,vencimento,contratado,coalesce(applied_days,dias) dias,filial,serie,especie,valor_titulo,valor_nf,nf,codigo,loja,
         cnpj,nome,gerente_nome,coordenador_nome,executivo_nome,regional,segmento from movimentos left join (select rid,situacao decisao,peso,dias applied_days from base) using(rid)
-        where chave=? and rota='PMR' order by dia,sequencia,rid""",
-            [q.start, q.end, p.key],
+        where chave=? and rota=? order by dia,sequencia,rid""",
+            [q.start, q.end, p.key, "PMP" if pay else "PMR"],
         )
         if not history:
             raise HTTPException(404)
@@ -337,7 +397,13 @@ def title(p: Title):
             db.execute("attach '/silver/nexus.duckdb' as cad (read_only)")
             items = rows(
                 db,
-                """select d2_item item,d2_cod codigo,p.Tipo produto,p.Descricao descricao,d2_quant quantidade,
+                """select d1_item item,d1_cod codigo,d1_tp produto,p.Descricao descricao,d1_quant quantidade,
+            d1_um unidade,d1_total/nullif(d1_quant,0) unitario,d1_total total,d1_lotectl lote
+            from read_parquet('/silver/589/*.parquet') left join cad.produtos p on d1_cod=p.Codigo
+            where f1_filial=? and f1_serie=? and f1_doc=? and f1_fornece=? and f1_loja=? and f1_emissao=?
+            order by d1_item"""
+                if pay
+                else """select d2_item item,d2_cod codigo,p.Tipo produto,p.Descricao descricao,d2_quant quantidade,
             d2_um unidade,d2_total/nullif(d2_quant,0) unitario,d2_total total,d2_lotectl lote
             from read_parquet('/silver/595/*.parquet') left join cad.produtos p on d2_cod=p.Codigo
             where f2_filial=? and f2_serie=? and f2_doc=? and f2_cliente=? and f2_loja=? and f2_emissao=?

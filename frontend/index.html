@@ -26,9 +26,6 @@
 <div id="canvas" tabindex="0" role="region" aria-label="Mapa navegável"><div id="scene"></div></div><div id="inspect" aria-live="polite"></div><div id="edges"></div></section>
 <section id="qualidade" hidden aria-label="Qualidade"><div id="checks"></div><div id="validation"></div></section>
 <section id="financeiro" hidden aria-label="Painel financeiro">
-<form id="finFilter" class="actions">
-<label id="payMonth">Mês de liquidação<input type="month" id="month"></label>
-<label id="paySearch">Buscar<input type="search" id="finTerm" maxlength="100" placeholder="Nome, código ou documento"></label><button>Pesquisar</button></form>
 <div id="pmrPanel" hidden>
 <details id="pmrConcept">
 <summary>Conceito</summary>
@@ -46,13 +43,23 @@
 <h3>O que mudou desde o Nexus original</h3>
 <p>O original contava os dias desde a emissão da nota fiscal e podia incluir descontos e compensações na média. Também convertia prazos negativos em zero. Agora o prazo começa na emissão do título e só recebe peso quando há entrada de dinheiro. Assim, um abatimento que encerra a dívida sem gerar caixa não altera o prazo da companhia.</p>
 </div></details>
+<details id="pmpConcept" hidden>
+<summary>Conceito</summary><div>
+<h2>Quanto tempo levamos para pagar os fornecedores?</h2>
+<p>O prazo médio de pagamento (PMP) mede os dias corridos entre a emissão da nota fiscal de entrada e cada saída efetiva de caixa. Um prazo maior preserva o caixa por mais tempo. Compare com o vencimento real para identificar se houve atraso.</p>
+<p class="formula">PMP = soma de (valor pago × dias até o pagamento) ÷ total pago</p>
+<h3>Quais compras entram</h3>
+<p>Partimos das baixas positivas VL ou BL do mês de pagamento. Buscamos o título a pagar, o fornecedor, a loja e a nota de entrada, inclusive em períodos anteriores. Cada parcela e cada pagamento parcial pesam pelo valor pago. A data do título é exibida para conferência.</p>
+<p>O indicador acompanha compras operacionais dos tipos PA, ME, MP, EM e PP, conforme o tipo do item na nota de entrada. Se a nota reúne mais de um tipo operacional, a combinação aparece como um único grupo. Quando há também itens não operacionais, o pagamento fica em revisão até que seja possível identificar a parte operacional sem rateio.</p>
+<p>Compensações, descontos, encargos isolados e estornos não entram. Também ficam em revisão vínculos incertos, pagamentos antecipados à emissão da nota e títulos com estorno ou carteira descontada. O dossiê mostra os lançamentos vinculados ao fornecedor e o motivo de cada decisão.</p>
+<h3>Como ler o gráfico</h3>
+<p>As barras representam os pagamentos do mês. As linhas comparam o PMP com os prazos até o vencimento contratual e o vencimento real registrado, calculados desde a emissão da nota e ponderados pelos pagamentos. Uma lacuna indica ausência de dados. Use a legenda para ocultar séries sem alterar o resultado.</p>
+</div></details>
 <form id="pmrFilters">
 <div class="actions"><label>De<input required type="month" id="pmrFrom"></label><label>Até<input required type="month" id="pmrTo"></label>
-<label>Cliente ou documento<input type="search" id="pmrSearch" list="pmrNames" autocomplete="off" placeholder="Razão social, CNPJ, código ou NF" maxlength="100"></label>
+<label><span id="pmrSearchLabel">Cliente ou documento</span><input type="search" id="pmrSearch" list="pmrNames" autocomplete="off" placeholder="Razão social, CNPJ, código ou NF" maxlength="100"></label>
 <details id="pmrRegional"><summary>Todas as regionais</summary><div><button type="button" id="pmrAllRegions">Todas as regionais</button><fieldset><legend>Regionais</legend><div id="pmrRegions"></div></fieldset></div></details>
 <button id="pmrApply">Gerar PMR</button><button type="reset">Limpar</button><button type="button" id="pmrExcel">↓ Excel</button></div>
 <datalist id="pmrNames"></datalist><p id="pmrApplied"></p></form>
 <div id="pmrResults"></div></div>
-<div id="finResults"></div>
-<dialog id="titleDialog" aria-labelledby="titleHeading"><div class="line"><h2 id="titleHeading">Movimentos do título</h2><form method="dialog"><button>Fechar</button></form></div><div id="titleHistory"></div></dialog>
 </section></main></body></html>

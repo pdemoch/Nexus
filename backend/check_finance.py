@@ -106,6 +106,73 @@ def check_pmr():
     print("PMR ponderado, totais, dossiê e itens OK")
 
 
+def check_pmp():
+    import asyncio
+    from decimal import Decimal
+    from xml.etree import ElementTree
+    from zipfile import ZipFile
+
+    from pmr import (
+        Breakdown,
+        Dossier,
+        Query,
+        Title,
+        connection,
+        payment_dossier,
+        payment_pmr,
+        payment_title,
+    )
+
+    with connection(True) as db:
+        period = db.sql("""select strftime(max(dia),'%Y-%m') from gold
+            where situacao='Incluído'""").fetchone()[0]
+        count, total, term = db.execute(
+            """select count(*),sum(valor),
+            sum(valor*(dia-emissao))/sum(valor) from gold
+            where situacao='Incluído' and strftime(dia,'%Y-%m')=?""",
+            [period],
+        ).fetchone()
+    query = Query(start=period, end=period)
+    r = payment_pmr(query)
+    if (
+        r["summary"]["movimentos"] != count
+        or r["summary"]["total"] != total
+        or not math.isclose(r["summary"]["realizado"], term)
+        or any(sum(x["total"] for x in r[k]) != total for k in ("regions", "months"))
+    ):
+        raise ValueError("PMP divergente dos movimentos operacionais")
+    top = r["items"][0]
+    req = Dossier(start=period, end=period, client=top["cliente"])
+    audit = payment_dossier(req)
+    if sum(g["recebido"] or 0 for g in audit["groups"]) != top["total"]:
+        raise ValueError("Dossiê do fornecedor divergente")
+    req.group = Breakdown(**next(g for g in audit["groups"] if g["included"]))
+    item = payment_dossier(req)["items"][0]
+    invoice = payment_title(Title(key=item["chave"], query=query))
+    if not invoice["products"] or any(
+        x["produto"] not in {"PA", "MP", "ME", "EM", "PP"} for x in invoice["products"]
+    ):
+        raise ValueError("Itens da nota operacional inválidos")
+    export = payment_pmr(query.model_copy(update={"excel": True}))
+    try:
+        with ZipFile(export.path) as xlsx:
+            sheet = ElementTree.fromstring(xlsx.read("xl/worksheets/sheet1.xml"))
+        lines = sheet.findall(".//{*}row")
+        col = next(c.get("r")[:-1] for c in lines[0] if c.findtext(".//{*}t") == "peso")
+        paid = sum(
+            Decimal(c.findtext("{*}v"))
+            for row in lines[1:]
+            for c in row
+            if c.get("r").rstrip("0123456789") == col
+        )
+        if len(lines) != count + 1 or paid != total:
+            raise ValueError("Exportação PMP divergente")
+    finally:
+        asyncio.run(export.background())
+    print("PMP ponderado, dossiê, itens e Excel OK")
+
+
 if __name__ == "__main__":
     check()
     check_pmr()
+    check_pmp()
