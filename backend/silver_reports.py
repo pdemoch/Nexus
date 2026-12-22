@@ -7,6 +7,7 @@ from collections import defaultdict
 from pathlib import Path
 
 import duckdb
+import source_silver
 from db import tx
 from dictionary_nexus import describe
 from profile_nexus import LINKS, PRODUCTS
@@ -169,8 +170,8 @@ def coverage(state):
     with duckdb.connect(
         str(FILE), read_only=True, config={"threads": 1, "memory_limit": "180MB"}
     ) as db:
-        for key,entry in state.items():
-            r=int(key)
+        for key, entry in state.items():
+            r = int(key)
             if not entry or entry["errors"]:
                 continue
             path = str(BASE / str(r) / "*.parquet")
@@ -204,6 +205,7 @@ def coverage(state):
                 f"select {expr} from read_parquet(?)", [path]
             ).fetchone()[0]
         from relationships import enrich
+
         enrich(db, state)
     save(state)
 
@@ -215,4 +217,5 @@ if __name__ == "__main__":
         with connect() as db:
             state = sync_reports(db)
         coverage(state)
+        source_silver.sync()
         time.sleep(300)

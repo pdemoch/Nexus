@@ -14,7 +14,7 @@ from uuid import uuid4
 import httpx
 import ijson
 import psycopg2
-from catalog import key, now, params, window
+from catalog import REPORTS, key, now, params, request_params, window
 from db import create, init, start_worker_pool, tx
 
 ROOT = Path("/bronze")
@@ -59,7 +59,13 @@ def download(client, report, period, tmp):
     sha = hashlib.sha256()
     buffer = bytearray()
     with client.stream(
-        "GET", f"/v1/reports/{report}/data", params=params(report, period)
+        "GET",
+        f"/v1/reports/{report}/data",
+        params=(
+            params(report, period)
+            if report in REPORTS
+            else request_params(REPORTS[report][1], period)
+        ),
     ) as res:
         res.raise_for_status()
         chunks = res.iter_bytes(32768)
@@ -276,7 +282,18 @@ def claim(slots):
                 WHERE id=%s RETURNING *""",
                 (slot, row["id"]),
             )
-            tasks.append(c.fetchone())
+            task = c.fetchone()
+            if task["report"] not in REPORTS:
+                c.execute(
+                    "select name,strategy from source_catalog where id=%s",
+                    (task["report"],),
+                )
+                source = c.fetchone()
+                if source:
+                    REPORTS[task["report"]] = (source["name"], source["strategy"])
+                else:
+                    raise RuntimeError("Fonte removida durante a extração.")
+            tasks.append(task)
         return tasks
 
 

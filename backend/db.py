@@ -5,7 +5,7 @@ from pathlib import Path
 from threading import BoundedSemaphore
 
 import psycopg2
-from catalog import plan
+from catalog import BEGIN, REPORTS, plan
 from psycopg2.extras import RealDictCursor, execute_values
 from psycopg2.pool import ThreadedConnectionPool
 
@@ -56,6 +56,12 @@ def init():
                     return
                 c.execute("SET LOCAL lock_timeout='200ms'")
                 c.execute(ddl)
+                execute_values(
+                    c,
+                    """INSERT INTO source_catalog(id,name,provider,strategy,first_day,builtin)
+                    VALUES %s ON CONFLICT DO NOTHING""",
+                    [(r, n, "gobi", k, BEGIN, True) for r, (n, k) in REPORTS.items()],
+                )
                 c.execute("INSERT INTO nexus_schema(version) VALUES (%s)", (version,))
             return
         except (psycopg2.errors.LockNotAvailable, psycopg2.errors.DeadlockDetected):
@@ -71,13 +77,31 @@ def prioritize_closings(tasks, order):
     return ((r, next(pending) if r == 619 else p) for r, p in tasks)
 
 
-def create(c, kind, first, last):
+def sources(c):
+    c.execute(
+        "SELECT * FROM source_catalog WHERE provider='gobi' ORDER BY builtin DESC,created_at,id"
+    )
+    return c.fetchall()
+
+
+def create(c, kind, first, last, only=None):
     c.execute(
         "INSERT INTO runs(kind,first_day,last_day) VALUES(%s,%s,%s) RETURNING id",
         (kind, first, last),
     )
     run = c.fetchone()["id"]
-    tasks = plan(first, last)
+    if only is not None:
+        c.execute("SELECT 1 FROM runs WHERE ended IS NULL")
+        if c.fetchone():
+            raise ValueError("Outra carga está em andamento.")
+    records = [s for s in sources(c) if only is None or only == s["id"]]
+    reports = {s["id"]: (s["name"], s["strategy"]) for s in records}
+    starts = {s["id"]: s["first_day"].isoformat() for s in records}
+    tasks = (
+        (r, p)
+        for r, p in plan(first, last, reports)
+        if p == "snapshot" or p >= starts[r]
+    )
     if kind in ("history", "weekly"):
         c.execute("""SELECT t.period FROM partitions p JOIN tasks t ON p.task=t.id
             WHERE t.report=619 AND t.status='done' ORDER BY t.seconds DESC""")
@@ -90,6 +114,8 @@ def create(c, kind, first, last):
         ((run, r, p) for r, p in tasks),
         page_size=1500,
     )
+    if only is not None:
+        return run
     c.execute(
         "UPDATE control SET next_run=CASE WHEN %s='history' THEN NULL ELSE now()+interval '30 minutes' END",
         (kind,),

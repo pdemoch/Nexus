@@ -228,7 +228,19 @@ function wire(l,i){
  return '<g role="button" tabindex="0" data-edge="'+i+'" aria-label="'+esc(label)+'">'+strands+'<path class="hit" d="'+path+'"/><path class="strand" d="'+path+'"/><circle class="signal" r="3" style="offset-path:path(\''+path+'\');animation-delay:-'+(i*.71)+'s;animation-duration:'+(3+i%5*.65)+'s"/></g>'
 }
 function map(){
- const ids=data.reports.filter(r=>data.silver[r.id]&&positions[r.id])
+ const ids=data.reports.filter(r=>data.silver[r.id])
+ if(!ids.some(r=>r.id===selected))selected=ids.find(r=>r.id===150)?.id||ids[0]?.id||150
+ const extra=ids.filter(r=>!positions[r.id])
+ extra.forEach((r,i)=>positions[r.id]=[120+(i%5)*190,650+Math.floor(i/5)*140])
+ const custom=data.links.filter(l=>!positions[l.from]||!positions[l.to]).flatMap(l=>[l.from,l.to])
+ for(const id of [...new Set(custom)]){
+  if(positions[id])continue
+  const i=extra.findIndex(r=>r.id===id)
+  if(i<0)continue
+  positions[id]=[120+(i%5)*190,650+Math.floor(i/5)*140]
+ }
+ $('#scene').style.height=Math.max(560,...ids.map(r=>positions[r.id][1]+68))+'px'
+ $('#linkEditor').hidden=true
  $('#center').innerHTML=ids.map(r=>'<option value="'+r.id+'">'+r.id+' · '+esc(r.name)+'</option>').join('')
  $('#scene').innerHTML='<svg aria-label="Caminhos"><defs><linearGradient id="flux" x2="1" y2=".3"><stop stop-color="#6ceaff"/><stop offset=".55" stop-color="#a2a4ff"/><stop offset="1" stop-color="#eeafff"/></linearGradient></defs>'+data.links.map(wire).join('')+'</svg>'+ids.map(r=>{
    const [left,top]=positions[r.id]
@@ -266,9 +278,11 @@ function edges(){
  const link=data.links[chosen]
  $('#inspect').innerHTML='<strong>'+ (link?((link.route||'Vínculo')+' · '+titleFor(link.from)+' → '+titleFor(link.to)):selected+' · '+titleFor(selected)+' · '+fmt(data.silver[selected]?.rows)+' linhas · '+(100*(data.silver[selected]?.rows||0)/Math.max(1,Object.values(data.silver).reduce((n,r)=>n+r.rows,0))).toLocaleString('pt-BR',{maximumFractionDigits:3})+'% da Silver')+'</strong>'+detail+
  (link?'<p>'+esc(link.left)+' → '+esc(link.right)+'</p>'+fmt(link.matched)+' de '+fmt(link.total)+' linhas de origem com vínculo'+(link.multiple!=null?' · '+fmt(link.multiple)+' com múltiplas linhas de destino':'')+(link.candidate?' · Hipótese em validação':''):'')+
- '<div class="actions">'+matches.map(l=>'<button data-path="'+data.links.indexOf(l)+'">'+(l.route||'')+' '+l.from+' → '+l.to+(l.from===591?' · '+(l.left==='g1_cod'?'Pai':'Componente'):'')+'</button>').join('')+jump(selected,'silver','Explorar '+selected)+'</div>'
+ '<div class="actions">'+matches.map(l=>'<button data-path="'+data.links.indexOf(l)+'">'+(l.route||'')+' '+l.from+' → '+l.to+(l.from===591?' · '+(l.left==='g1_cod'?'Pai':'Componente'):'')+'</button>').join('')+(data.reports.some(r=>r.id===selected)?jump(selected,'silver','Explorar '+selected):'')+
+ ($('#linkEditor').hidden?'<button id="createLink">＋ Criar conexão</button>':'')+'</div>'
+ $('#createLink')?.addEventListener('click',()=>{editorStart(selected);$('#linkEditor').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})})
  all('[data-path]').forEach(b=>b.onclick=()=>{const g=$('[data-edge="'+b.dataset.path+'"]');g.onclick();g.focus({preventScroll:true})})
- $('#edges').innerHTML=matches.length?table(['Origem','Destino','Vínculos','Cobertura'],matches.map(l=>[jump(l.from,'silver',(l.candidate?'Hipótese · ':'')+l.from+' · '+l.left),jump(l.to,'silver',l.to+' · '+l.right),fmt(l.matched)+' / '+fmt(l.total),l.total?fmt(+(100*l.matched/l.total).toFixed(3))+'%':'—']),'Vínculos da tabela'):'<p>Sem vínculos publicados nesta camada.</p>'
+ $('#edges').innerHTML=matches.length?table(['Origem','Destino','Vínculos','Cobertura'],matches.map(l=>[jump(l.from,'silver',(l.candidate?'Hipótese · ':'')+l.from+' · '+esc(l.left)),jump(l.to,'silver',l.to+' · '+esc(l.right)),fmt(l.matched)+' / '+fmt(l.total),l.total?fmt(+(100*l.matched/l.total).toFixed(3))+'%':'—']),'Vínculos da tabela'):'<p>Sem vínculos publicados nesta camada.</p>'
 }
 function show(){
  if(!data)return

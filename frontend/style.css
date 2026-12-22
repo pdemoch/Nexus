@@ -30,16 +30,26 @@ button:active{transform:scale(.96)}
 #toggle:hover{background:#a0ffe8;box-shadow:0 5px 0 #23615e}
 button:disabled{opacity:.7;cursor:wait}
 :focus-visible{outline:3px solid #ffc874;outline-offset:3px}
-.hero{display:grid;grid-template-columns:28% 1fr 33%;align-items:center;padding:16px 36px 16px 16px;margin-top:22px;border-radius:24px;background:linear-gradient(115deg,#103344,#0c1e2d 54%);border:1px solid #265063}
-.gauge{position:relative;max-width:284px;width:100%;margin:auto}
-.gauge svg{width:100%;display:block}
-#orbit{transition:stroke-dasharray 1.5s ease}#level{transform:translateY(281px);transition:transform 1.45s cubic-bezier(.18,.72,.2,1)}
-.front,.back{animation:flow 5s linear infinite}
-.back{animation-duration:7s;animation-direction:reverse}
-@keyframes flow{to{transform:translateX(-300px)}}
-#bubbles circle{animation:rise 5s infinite;fill:#dbffff}
-@keyframes rise{0%,100%{opacity:0}40%{opacity:.78}98%{transform:translateY(-92px);opacity:0}}
-#percent{position:absolute;inset:54% 0 auto;text-align:center;text-shadow:0 2px 5px #000;font-size:clamp(19px,2vw,29px)}
+.hero{display:grid;grid-template-columns:24% 1fr 27%;align-items:center;gap:18px;margin:25px 0;padding:20px 0;border-block:1px solid var(--line)}
+.cycle{grid-column:1;grid-row:1}
+#feed{grid-column:2;min-width:0}
+#feed svg{width:100%;height:clamp(220px,30vh,370px)}
+#lanes g{cursor:pointer}
+#lanes path{fill:none;stroke:url(#transfer);stroke-width:2;opacity:.2}
+#lanes .done{opacity:.68;transition:stroke-dasharray 1s}
+#lanes circle{fill:#bdb7ff}
+#lanes .running circle{fill:var(--mint)}
+#lanes .issue circle{fill:#ff946d}
+#lanes .packet{stroke:#caffff;stroke-dasharray:7 150;animation:packet 8s linear var(--lag) infinite;opacity:.54}
+#lanes .running .packet{opacity:1;animation-duration:2s}
+#lanes g:hover path{opacity:1;stroke-width:3}
+@keyframes packet{to{stroke-dashoffset:-785}}
+#percent{font-size:clamp(30px,3vw,55px);display:block;margin-bottom:10px}
+#sourceForm{float:none;display:grid;gap:12px}
+#sourceForm label{display:grid;gap:6px}
+#sourceForm h2,#sourceForm p{margin:0}
+#sample{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;color:var(--mint)}
+#addSource,#register{background:var(--mint);color:#062c34}
 .cycle{padding:16px 6%}
 #notice{color:var(--mint);font-weight:750;display:block;margin-bottom:10px}
 #cycleDates,#estimate,.crumb,.foot,#workerInfo,#disk p,code,th{color:var(--muted)}
@@ -80,7 +90,7 @@ em{color:var(--mint);font-style:normal;font-weight:750}
 #reports,#workers,#disk{animation:enter .32s ease-out}
 @keyframes enter{from{transform:translateY(9px)}}
 @media(max-width:1020px){.hero{grid-template-columns:40% 1fr;padding:16px}.side{grid-column:1/-1;border:0;padding:16px}#matrix{max-width:410px}}
-@media(max-width:650px){.hero{display:block}.crumb{display:none}nav{gap:10px}nav button{font-size:13px}.gauge{width:220px}#matrix{gap:3px}.side{padding:10px 0}}
+@media(max-width:650px){.hero{display:block}.crumb{display:none}nav{gap:10px}nav button{font-size:13px}#matrix{gap:3px}.side{padding:10px 0}}
 td button{color:inherit;background:none;border:0;padding:5px;text-align:left;font-weight:750}
 td button:hover{background:none;color:var(--mint);transform:translateX(4px)}
 dialog{width:min(510px,94vw);background:#0c1e2d;color:var(--ink);padding:28px;border:1px solid #386078;border-radius:20px}

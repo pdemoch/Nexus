@@ -42,9 +42,17 @@ def window(stamp, expanded):
     return "daily", start(day.date(), 12)
 
 
-def plan(first, last):
-    for report, (_, kind) in REPORTS.items():
-        if kind in ("current", "daily"):
+def plan(first, last, reports=None):
+    catalog = REPORTS if reports is None else reports
+    for report, (_, kind) in catalog.items():
+        if reports is None:
+            if kind in ("current", "daily"):
+                yield report, "snapshot"
+        elif kind == "current":
+            yield report, "snapshot"
+        elif kind == "daily":
+            # A daily snapshot has no historical date parameter. Each cycle
+            # captures the current state, and key() replaces today's copy.
             yield report, "snapshot"
     months = []
     closes = []
@@ -58,12 +66,18 @@ def plan(first, last):
             closes.append(end)
     days = (last - first).days + 1
     width = (days + 2) // 3
-    daily = [r for r, (_, kind) in REPORTS.items() if kind == "day"]
+    daily = [r for r, (_, kind) in catalog.items() if kind == "day"]
     for step in range(width):
         if closes:
-            yield 619, closes.pop().isoformat()
+            period = closes.pop().isoformat()
+            for r, (_, kind) in catalog.items():
+                if kind == "closing":
+                    yield r, period
         if months:
-            yield 630, months.pop().isoformat()
+            period = months.pop().isoformat()
+            for r, (_, kind) in catalog.items():
+                if kind == "month":
+                    yield r, period
         offsets = [step]
         if width + step < days:
             offsets.append(width + step)
@@ -74,15 +88,22 @@ def plan(first, last):
                 offset = offsets[(lane + index) % len(offsets)]
                 yield report, (first + timedelta(days=offset)).isoformat()
     while months:
-        yield 630, months.pop().isoformat()
+        period = months.pop().isoformat()
+        for r, (_, kind) in catalog.items():
+            if kind == "month":
+                yield r, period
 
 
 def params(report, period):
-    if REPORTS[report][1] == "month":
+    return request_params(REPORTS[report][1], period)
+
+
+def request_params(kind, period):
+    if kind == "month":
         # Bronze stores YYYY-MM, while the source requires a full date.
         period = date.fromisoformat(period[:7] + "-01").isoformat()
     p = {"streaming": "true", "format": "json"}
-    if REPORTS[report][1] in ("day", "month", "closing"):
+    if kind in ("day", "month", "closing"):
         p.update(start_date=period, end_date=period)
     return p
 

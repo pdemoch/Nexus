@@ -1,14 +1,16 @@
+import connectors
 import explorer
 import finance_api
 import pmr
 import publication
-from catalog import BEGIN, REPORTS, now
-from db import create, init, tx
+from catalog import BEGIN, now
+from db import create, init, sources, tx
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 app = FastAPI()
+app.include_router(connectors.router, dependencies=[Depends(explorer.local)])
 app.include_router(publication.router, dependencies=[Depends(explorer.local)])
 app.include_router(pmr.router, dependencies=[Depends(explorer.local)])
 app.include_router(finance_api.router, dependencies=[Depends(explorer.local)])
@@ -36,7 +38,7 @@ def status():
         storage = {r["report"]: r for r in c}
         reports = [
             {"id": i, "name": n, "kind": k, **stats.get(i, {}), **storage.get(i, {})}
-            for i, (n, k) in REPORTS.items()
+            for i, n, k in ((s["id"], s["name"], s["strategy"]) for s in sources(c))
         ]
         rid = run and run["id"]
         c.execute(
@@ -153,8 +155,21 @@ def change(action: str, x_nexus: str = Header()):
                 (scheduled, scheduled and ready),
             )
             return {"ok": True}
-        if action == "resume" and not run:
-            create(c, "history", BEGIN, now().date())
+        if action=="resume" and (not run or run["ended"]):
+            c.execute("SELECT id FROM runs WHERE ended IS NULL")
+            active = c.fetchone()
+            if active:
+                raise HTTPException(409, "Aguarde a carga atual.")
+            if not run:
+                create(c, "history", BEGIN, now().date())
+            else:
+                c.execute("""SELECT 1 FROM tasks t
+                    JOIN source_catalog s ON s.id=t.report
+                    WHERE NOT s.builtin AND t.status IN ('waiting','failed') LIMIT 1""")
+                if c.fetchone():
+                    create(c, "rolling", now().date(), now().date())
+                else:
+                    create(c, "history", BEGIN, now().date())
         if action == "retry":
             if not run:
                 raise HTTPException(409)

@@ -78,3 +78,5 @@ Em 21/12/2026, o Edge exibiu as duas tabelas e atualizou a busca por documento. 
 Em 21/12/2026, Edge e axe sem violações na visão geral e no mapa em desktop e a 390 px, incluindo carregamento, vazio e erro da Gold na visão geral. Verificados teclado, foco, movimento reduzido, destaque de fontes, seleção de nó e valor do PMR ao abrir o painel. Detector Impeccable sem achados.
 
 Em 21/12/2026, o Edge confirmou que todas as curvas cabem no gráfico e que o movimento reduzido oculta os pulsos. Axe sem violações no fluxo, no Explorador Gold em desktop e a 390 px, em busca vazia e erro. Verificados teclado, ordenação, paginação e download Excel. Impeccable sem achados.
+
+Extrações usa linhas animadas entre Gobi, relatório e Bronze, com estado por relatório e formulário modal para conectar uma nova fonte. O movimento respeita preferência reduzida. Relações permite medir chaves compostas, conferir cardinalidade e salvar ligações sem disparar uma extração. Fontes adicionais são posicionadas no mapa e expostas no Explorador. Impeccable sem achados. Edge e axe sem violações no conector de relatório existente e em relação de 209.324 linhas.

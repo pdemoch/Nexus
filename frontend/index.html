@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="pmr.css"><script src="studio.js" defer></script><script defer src="engineering/overview.js"></script><script defer src="finance/charts.js"></script><script defer src="finance/title.js"></script><script defer src="pmr.js"></script><link rel="stylesheet" href="design-system.css"><script defer src="finance/banks.js"></script><script defer src="finance/analysis.js"></script></head>
+<title>Nexus · Engenharia de dados</title><link rel="stylesheet" href="fonts.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="navigation.css"><script defer src="navigation.js"></script><link rel="stylesheet" href="pmr.css"><script src="studio.js" defer></script><script defer src="engineering/overview.js"></script><script defer src="finance/charts.js"></script><script defer src="finance/title.js"></script><script defer src="pmr.js"></script><link rel="stylesheet" href="design-system.css"><script defer src="finance/banks.js"></script><script defer src="finance/analysis.js"></script><script defer src="engineering/links.js"></script></head>
 <body>
 <main><header><div><h1>Visão geral</h1></div><div class="actions"><span id="stamp"></span><button id="reload">↻ Atualizar</button></div></header>
 <div id="notice" role="status">Consultando as camadas…</div>
@@ -21,8 +21,15 @@
 <div id="records"></div><div class="line"><span id="count" role="status"></span><div class="actions"><button id="prev">← Anterior</button><button id="next">Próxima →</button></div></div>
 </section>
 <section id="mapa" hidden aria-label="Relações">
-<div class="line"><h2>Relações entre tabelas</h2><select aria-label="Selecionar tabela" id="center"></select><div class="actions"><button id="minus" aria-label="Diminuir zoom">−</button><button id="reset">100%</button><button id="plus" aria-label="Aumentar zoom">+</button></div></div>
+<div class="line"><h2>Relações entre tabelas</h2><select aria-label="Selecionar tabela" id="center"></select><div class="actions"><button id="newLink">+ Conectar tabelas</button><button id="minus" aria-label="Diminuir zoom">−</button><button id="reset">100%</button><button id="plus" aria-label="Aumentar zoom">+</button></div></div>
 <p>Quanto maior o halo, mais linhas na Silver. Selecione um nó para ver o total e a participação. Arraste o mapa ou use as setas com o mapa em foco.</p>
+<form id="linkEditor" hidden>
+<h3>Conectar tabelas da Silver</h3>
+<p>Escolha os campos que identificam o mesmo registro. Para uma chave composta, adicione os pares na mesma ordem. A conexão fica no mapa e não altera os indicadores.</p>
+<div class="actions"><label>Origem<select id="sourceTable"></select></label><label>Destino<select id="targetTable"></select></label></div>
+<div id="pairs"></div>
+<div class="actions"><button type="button" id="addPair">+ Campo</button><button id="measure">Verificar conexão</button><button type="button" id="saveLink" disabled>Salvar conexão</button><button type="button" id="cancelLink">Cancelar</button></div>
+<p id="linkResult" role="status"></p></form>
 <div id="canvas" tabindex="0" role="region" aria-label="Mapa navegável"><div id="scene"></div></div><div id="inspect" aria-live="polite"></div><div id="edges"></div></section>
 
 <section id="financeiro" hidden aria-label="Painel financeiro">

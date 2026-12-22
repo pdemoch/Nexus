@@ -50,3 +50,16 @@ ALTER TABLE tasks ADD COLUMN IF NOT EXISTS reused boolean NOT NULL DEFAULT false
 CREATE INDEX IF NOT EXISTS recent_attempts ON attempts(finished);
 UPDATE tasks SET status='skipped' WHERE report=619 AND status IN ('done','waiting')
 AND coalesce(rows_count,0)=0 AND CASE WHEN report=619 THEN extract(day from period::date+1)<>1 ELSE false END;
+
+CREATE TABLE IF NOT EXISTS source_catalog (
+ id int PRIMARY KEY, name text NOT NULL, provider text NOT NULL,
+ strategy text NOT NULL, first_day date NOT NULL, builtin boolean NOT NULL DEFAULT false,
+ created_at timestamptz DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS source_links (
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ source_id int REFERENCES source_catalog, target_id int REFERENCES source_catalog,
+ source_keys text[] NOT NULL, target_keys text[] NOT NULL,
+ matched bigint NOT NULL, total bigint NOT NULL, repeated bigint NOT NULL,
+ checked timestamptz DEFAULT now(), UNIQUE(source_id,target_id,source_keys,target_keys)
+);

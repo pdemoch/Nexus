@@ -12,13 +12,14 @@ from typing import Literal
 import duckdb
 import ijson
 from catalog import REPORTS
-from db import tx
+from db import sources, tx
 from dictionary_nexus import GRAIN, describe
 from fastapi import APIRouter, Header, HTTPException, Request, Response
-from pydantic import BaseModel, Field
 from finance_gold import DEST as GOLD
+from pydantic import BaseModel, Field
 from silver_catalog import FILE, TABLES
 from silver_reports import SCHEMA
+from source_silver import path_for
 
 router = APIRouter(prefix="/api/engineering")
 VIEWS = {**TABLES, 188: "hierarquia_comercial", 150: "vendas_150"}
@@ -41,13 +42,23 @@ def overview():
         c.execute("""select report,count(*) parts,sum(rows_count) n,sum(bytes) size,max(captured) latest
             from partitions group by report""")
         counts = {p["report"]: p for p in c}
+        catalog = sources(c)
+        c.execute("select * from source_links order by id")
+        custom_links = c.fetchall()
         c.execute("select id,kind,started,ended from runs order by id desc limit 1")
         run = c.fetchone()
         c.execute("select max(last_day) as last_day from runs where ended is not null")
         completed = c.fetchone()["last_day"]
     reports = [
-        {"id": r, "name": name, "kind": kind, "grain": GRAIN[r], **counts.get(r, {})}
-        for r, (name, kind) in REPORTS.items()
+        {
+            "id": r,
+            "name": name,
+            "kind": kind,
+            "connected": r not in REPORTS,
+            "grain": GRAIN.get(r, "Fonte Gobi · dados por referência"),
+            **counts.get(r, {}),
+        }
+        for r, name, kind in [(s["id"], s["name"], s["strategy"]) for s in catalog]
     ]
     result = {
         "reports": reports,
@@ -64,6 +75,7 @@ def overview():
     if not FILE.exists():
         return result
     with duckdb.connect(str(FILE), read_only=True, config=CONFIG) as d:
+        d.execute("select * from source_links") if False else None
         for r, view in VIEWS.items():
             result["silver"][r] = {
                 "view": view,
@@ -129,6 +141,27 @@ def overview():
             "bonus": vals[6],
             "repeated": repeated,
         }
+    with duckdb.connect(config=CONFIG) as d:
+        for item in catalog:
+            r = item["id"]
+            if not item["builtin"] and path_for(r).exists():
+                result["silver"][r] = {
+                    "view": f"fonte_{r}",
+                    "rows": d.read_parquet(str(path_for(r))).count("*").fetchone()[0],
+                }
+    for link in custom_links:
+        if all(link[k] in result["silver"] for k in ("source_id", "target_id")):
+            result["links"].append(
+                {
+                    "from": link["source_id"],
+                    "to": link["target_id"],
+                    "left": " + ".join(link["source_keys"]),
+                    "right": " + ".join(link["target_keys"]),
+                    "route": "Manual · " + link["checked"].strftime("%d/%m/%Y"),
+                    "matched": link["matched"],
+                    "total": link["total"],
+                }
+            )
     result["silverBytes"] = FILE.stat().st_size + sum(
         p.stat().st_size for p in FILE.parent.glob("*/*.parquet")
     )
@@ -163,9 +196,11 @@ def periods(report: int | GoldReport):
                 [str(GOLD)],
             ).fetchone()[0]
         return [{"period": latest}] if latest else []
-    if report not in REPORTS:
-        raise HTTPException(404)
     with tx() as c:
+        if report not in REPORTS:
+            c.execute("select 1 from source_catalog where id=%s", (report,))
+            if not c.fetchone():
+                raise HTTPException(404)
         c.execute(
             """select p.period,p.rows_count,p.captured from partitions p join tasks t on t.id=p.task
             where p.report=%s and t.status!='skipped' order by p.period desc""",
@@ -221,7 +256,7 @@ def partitions(p):
             except ValueError as exc:
                 raise HTTPException(422) from exc
             check_range(start, p.end)
-            if REPORTS[p.report][1] == "current":
+            if REPORTS.get(p.report, (None, None))[1] == "current":
                 raise HTTPException(422)
             c.execute(
                 """
@@ -268,7 +303,10 @@ def read_page(p, output=None):
         with duckdb.connect(config=CONFIG) as db:
             return query_page(db, p, source, [str(GOLD), start, end], output)
     if r not in REPORTS:
-        raise HTTPException(404)
+        with tx() as c:
+            c.execute("select 1 from source_catalog where id=%s", (r,))
+            if not c.fetchone():
+                raise HTTPException(404)
     parts = partitions(p)
     empty = {"fields": [], "rows": [], "total": 0}
     if not parts:
@@ -286,7 +324,15 @@ def read_page(p, output=None):
         db = duckdb.connect(config=CONFIG)
     else:
         refs = [x["period"] + ("-01" if r == 630 else "") for x in parts]
-        if r in SCHEMA:
+        if r not in REPORTS:
+            if not path_for(r).exists():
+                raise HTTPException(404)
+            db = duckdb.connect(config=CONFIG)
+            source = (
+                "select * from read_parquet(?) where referencia in (select unnest(?))"
+            )
+            args = [str(path_for(r)), [x["period"] for x in parts]]
+        elif r in SCHEMA:
             paths = sorted(
                 {str(FILE.parent / str(r) / (ref[:7] + ".parquet")) for ref in refs}
             )
@@ -367,12 +413,7 @@ def query_page(db, p, source, args, output):
         default, tie = "posicao_origem", ",posicao_origem"
     order = names[p.sort] if p.sort >= 0 else default
     query = (
-        "select * "
-        + sql
-        + " order by "
-        + order
-        + (" desc" if p.desc else " asc")
-        + tie
+        "select * " + sql + " order by " + order + (" desc" if p.desc else " asc") + tie
     )
     if output is not None:
         from spreadsheet import write_book

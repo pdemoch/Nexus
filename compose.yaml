@@ -77,8 +77,19 @@ services:
       - silver:/silver:ro
       - gold:/gold
     command: python -u finance_gold.py
+  source-silver:
+    <<: *runtime
+    image: nexus-api:local
+    volumes:
+      - bronze:/bronze:ro
+      - silver:/silver
+    command: python -u source_silver.py
   api:
     <<: *runtime
+    environment:
+      <<: *database
+      GOBI_API_URL: ${GOBI_API_URL:?}
+      GOBI_TOKEN: ${GOBI_TOKEN:?}
     image: nexus-api:local
     build:
       context: .

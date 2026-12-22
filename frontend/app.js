@@ -35,7 +35,7 @@ function filter(){
 }
 $('input').oninput=filter
 $('select').onchange=filter
-$('#bubbles').innerHTML=Array.from({length:24},(_,i)=>'<circle cx="'+(68+i*79%164)+'" cy="'+(40+i*37%201)+'" r="'+(1+i%3)+'" style="animation-delay:-'+(i*.41)+'s"/>').join('')
+
 const workerText=w=>w?'Relatório '+w.report+' · '+(w.period==='snapshot'?'Snapshot':date(w.period))+' · '+Math.floor(w.elapsed/60)+'min '+w.elapsed%60+'s':'Disponível'
 function matrix(workers,slots){
   const el=$('#matrix')
@@ -63,14 +63,15 @@ function draw({reports,control:c,run:r,workers=[],eta}){
   $('#toggle').textContent=c.enabled?'Ⅱ   Pausar carga':r?'▷   Retomar carga':'Iniciar carga'
   $('#retry').hidden=!sum('failed')
   $('#percent').textContent=fmt(+pct.toFixed(2))+'%'
-  $('#orbit').style.strokeDasharray=pct+' 100'
-  $('#level').style.transform='translateY('+(pct===0?284:pct===100?-2:267-2.56*pct)+'px)'
-  $('#title').textContent=({rolling:'Atualização',daily:'Revisão diária',weekly:'Revisão semanal',history:'Carga completa'})[r?.kind]||'Carga inicial'
+  drawLanes(reports)
+  $('#title').textContent=({source:'Nova fonte',rolling:'Atualização',daily:'Revisão diária',weekly:'Revisão semanal',history:'Carga completa'})[r?.kind]||'Carga inicial'
   $('#cycleDates').textContent=r?date(r.first_day)+' — '+date(r.last_day):'Desde 01/01/2021'
   $('#count').textContent=fmt(done)+' de '+fmt(total)+' tarefas concluídas'
   $('#estimate').textContent=!c.enabled||!c.alive||!r||r.ended?'':eta>0?'Término estimado em '+time(new Date(Date.now()+eta*1000)):'Calculando previsão…'
   $('#capacity').textContent=sum('busy')+' / '+c.slots
   $('#rows').textContent=fmt(sum('rows'))
+  const known=new Set(data.reports.map(item=>item.id))
+  reports.filter(item=>!known.has(item.id)).forEach(item=>data.reports.push({...item,id:item.id,name:item.name,kind:item.kind}))
   $('#fail').textContent='Falhas definitivas · '+sum('failed')
   $('#schedule').textContent=!c.scheduled?(r&&!r.ended?'Agenda desligada · A carga atual não será interrompida':'Agenda desligada · Sem próxima execução'):'A cada 30 min · '+(!c.enabled&&r?'Aguardando retomada da carga':!c.next_run?'Primeiro ciclo 30 min após a carga inicial':new Date(c.next_run)<=new Date()?'Próximo ciclo na fila':'Próximo ciclo em '+time(c.next_run))+' · Brasília'
   $('#alerts').textContent=reports.filter(x=>x.warning||x.error).map(x=>x.id+' · '+[x.warning,x.error].filter(Boolean).join(' · ')).join(' | ')
@@ -78,17 +79,18 @@ function draw({reports,control:c,run:r,workers=[],eta}){
   $('#workers').innerHTML=workers.map(w=>'<div>Worker '+w.worker+'<strong>'+workerText(w)+'</strong></div>').join('')||'Nenhum worker ativo.'
   $('#reuse').textContent=fmt(sum('reused'))+' arquivos reutilizados neste ciclo · '+bytes(sum('saved'))+' mantidos sem substituição.'
   for(const [i,x] of reports.entries()){
-    const state=x.error||x.warning?'Atenção':x.busy?'<em>Extraindo</em>':x.total&&x.done===x.total?'Concluído':'Na fila'
+    const state=x.error||x.warning?'Atenção':x.busy?'<em>Extraindo</em>':!x.total?'Fora do ciclo':x.done===x.total?'Concluído':'Na fila'
     let row=$('#reports tbody').rows[i]
     if(!row){
       row=$('#reports tbody').insertRow()
-      row.innerHTML='<td><button><code>'+x.id+'</code> '+x.name+' ↗</button></td>'+'<td></td>'.repeat(6)
+      row.innerHTML='<td><button><code>'+x.id+'</code> <span></span> ↗</button></td>'+'<td></td>'.repeat(6)
       row.querySelector('button').onclick=()=>{
         $('dialog').dataset.id=x.id
         detail()
         $('dialog').showModal()
       }
     }
+    row.querySelector('button span').textContent=x.name
     row.dataset.report=x.id
     const scope=volumes?.get(x.id)||x
     const values=[kinds[x.kind],state,fmt(x.done||0)+' / '+fmt(x.total||0),fmt(scope.rows??'—'),fmt(x.reused||0),scope.latest?time(scope.latest):'—']
@@ -160,3 +162,22 @@ $('#scheduler').onclick=()=>update(data.control.scheduled?'schedule-off':'schedu
 $('#retry').onclick=()=>update('retry')
 update()
 setInterval(()=>update(),5000)
+
+function drawLanes(reports){
+ const el=$('#lanes')
+ if(el.childElementCount!==reports.length){
+  el.innerHTML=reports.map((r,i)=>{
+   const y=12+256*i/Math.max(1,reports.length-1)
+   const d='M8 140 C135 140 184 '+y+' 350 '+y+' S565 '+(280-y)+' 692 '+y
+   return '<g style="--lag:-'+i*.34+'s"><title></title><path d="'+d+'"/><path class="done" pathLength="100" d="'+d+'"/><path class="packet" d="'+d+'"/><circle cx="350" cy="'+y+'" r="4"/></g>'
+  }).join('')
+ }
+ reports.forEach((r,i)=>{
+  const lane=el.children[i]
+  lane.classList.toggle('running',!!r.busy)
+  lane.classList.toggle('issue',!!r.failed)
+  lane.querySelector('title').textContent=r.id+' · '+r.name+' · '+(r.done||0)+' / '+(r.total||0)
+  lane.querySelector('.done').style.strokeDasharray=(r.total?100*(r.done||0)/r.total:0)+' 100'
+  lane.onclick=()=>$('#reports tbody').rows[i].querySelector('button').click()
+ })
+}
