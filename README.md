@@ -1,3 +1,58 @@
+<div align="center">
+
+# NEXUS
+### Connected intelligence. Integrated business planning.
+
+**Da demanda ao caixa: uma visão integrada para decisões empresariais.**
+
+[Portfólio e demonstração](https://pdemoch.github.io/#nexus) · [Arquitetura](NEXUS_SPEC.md) · [Design](DESIGN.md)
+
+</div>
+
+## O problema que resolvemos
+
+Planejamento fragmentado cria decisões conflitantes: vendas projeta demanda, produção enfrenta restrições, compras compromete capital e finanças recebe os impactos tarde demais. Nexus nasce para conectar essas decisões em um ciclo IBP rastreável, com uma base de dados reconciliada e inteligência aplicada.
+
+## Visão de produto
+
+| Domínio | Capacidade planejada |
+|---|---|
+| Demanda | Forecast anual, ciclo S&OP, comportamento estatístico de compra por cliente e produto |
+| Inteligência preditiva | Machine learning, backtesting, FVA, Bias e WMAPE; aprendizado contínuo com validação |
+| Supply | Capacidade produtiva, sequenciamento com restrições, MRP, aquisição de materiais e estoque |
+| Execução | Entrada de insumos, apontamentos de produção, pedidos, clientes e S&OE por exceção |
+| Finanças | Custos, faturamento, margem, projeção de caixa e análise financeira em cada etapa do S&OP |
+| Capital de giro | PMR, PMP, PME e CCC (PME + PMR − PMP) integrados aos cenários de demanda |
+| Agentes | Integração planejada com a Forja para análise, recomendação e validação supervisionada |
+
+```mermaid
+flowchart LR
+ D[Demanda e forecast] --> S[S&OP]
+ S --> P[Capacidade e produção]
+ P --> M[MRP e compras]
+ M --> E[Estoque e execução]
+ E --> O[S&OE]
+ O --> D
+ S --> F[Margem e caixa]
+ P --> F
+ M --> F
+ E --> F
+ A[Forja: integração planejada] -.-> D
+ A -.-> S
+```
+
+## Tecnologia a serviço do negócio
+
+A fundação atual inclui ingestão de 17 fontes, arquitetura Bronze/Silver/Gold, reconciliação, catálogo analítico, exploração de dados e prévias financeiras de PMR/PMP. Python, FastAPI, Docker, PostgreSQL, DuckDB, Parquet, Grafana e Prometheus sustentam a arquitetura. O frontend utiliza uma identidade de conexões em azul profundo e verde-água, com navegação por contexto, detalhamento progressivo e movimento reduzido. MCP e agentes são parte da evolução planejada, não funcionalidades comprovadas nesta versão.
+
+**Maturidade:** fundação de dados e análises financeiras implementadas conforme documentação; IBP completo, otimização, ML contínuo e integração operacional de agentes em roadmap. Não há promessa de resultados financeiros mensurados.
+
+## Segurança e implantação
+
+Ambiente local, não destinado à exposição pública. A autenticação de aplicação ainda precisa ser implementada antes de qualquer implantação compartilhada. O portfólio utiliza exclusivamente dados fictícios.
+
+## Guia técnico existente
+
 # Nexus
 O [painel de engenharia](http://localhost:5174/) acompanha as 17 fontes da Gobi da Bronze à Silver. Configure .env a partir de .env.example com credenciais próprias. Execute `docker compose build worker silver api` e depois `docker compose up -d --no-build`. Em instalação nova, abra [Extrações](http://127.0.0.1:5174/extracoes.html) e clique em Iniciar carga. A agenda persiste entre reinícios. Mantenha o Docker em execução.
 
