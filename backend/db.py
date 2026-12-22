@@ -121,3 +121,24 @@ def create(c, kind, first, last, only=None):
         (kind,),
     )
     return run
+
+
+def normalize_daily_snapshots(c):
+    """Replace impossible historical-date tasks for current-state snapshots."""
+    c.execute(
+        """WITH active AS (
+             SELECT id FROM runs WHERE ended IS NULL
+           ), stale AS (
+             UPDATE tasks t SET status='skipped',error='Snapshot sem parÃ¢metro histÃ³rico',updated=now()
+             FROM active r,source_catalog s
+             WHERE t.run=r.id AND s.id=t.report AND s.strategy='daily'
+               AND t.status='waiting' AND t.period<>'snapshot'
+             RETURNING t.run
+           ), needed AS (
+             SELECT DISTINCT stale.run,s.id report
+             FROM stale JOIN source_catalog s ON s.strategy='daily'
+           )
+           INSERT INTO tasks(run,report,period)
+           SELECT run,report,'snapshot' FROM needed
+           ON CONFLICT(run,report,period) DO NOTHING"""
+    )

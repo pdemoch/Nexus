@@ -15,7 +15,7 @@ import httpx
 import ijson
 import psycopg2
 from catalog import REPORTS, key, now, params, request_params, window
-from db import create, init, start_worker_pool, tx
+from db import create, init, normalize_daily_snapshots, start_worker_pool, tx
 
 ROOT = Path("/bronze")
 LIMIT = min(27, max(1, int(os.getenv("WORKERS", "18"))))
@@ -330,6 +330,7 @@ def serve():
         c.execute(
             "UPDATE tasks SET status='waiting',available=now() WHERE status='running'"
         )
+        normalize_daily_snapshots(c)
         c.execute("SELECT path FROM partitions")
         live = {ROOT / row["path"] for row in c}
     for pattern in ("*.partial", "*/*/*.json.gz"):

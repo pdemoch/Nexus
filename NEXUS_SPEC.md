@@ -204,3 +204,17 @@ A Gold guarda peso_original e dias_original por movimento. Usar a data fiscal ú
 Os campos E1_VENCTO e E1_VENCREA podem ser alterados. Mostrar vencimento cadastrado e vencimento real como referências atuais. Não inferir prazo contratado original ou prorrogação. Para reconstruir o acordo original, é necessário um histórico de alterações ou outra fonte que registre o vencimento inicial.
 
 Não há meta aprovada para 2027. Até aprovação, não atribuir faixas de desempenho ou cores de atingimento ao PMR.
+
+## Revisão pendente do PMR · 22/12/2026
+
+As definições anteriores de caixa e exclusão de compensações ficam registradas como a regra atualmente implementada, mas o conceito está em reavaliação. Não mudar elegibilidade, pesos ou indicadores até fechar a análise e confirmar a semântica financeira.
+
+Limite observado na Silver atual: o relatório 596 tem E1_FILIAL, E1_PREFIXO, E1_NUM, E1_PARCELA, E1_TIPO, E1_CLIENTE, E1_LOJA, E1_VALOR, E1_EMISSAO, E1_VENCTO e E1_VENCREA. Não traz E1_SALDO nem E1_BAIXA. Assim, o Nexus consegue vincular movimentos e títulos, mas não mensura o saldo em aberto a partir da SE1 publicada. E1_SALDO precisa ser pedido na fonte Gobi e validado antes de qualquer visão de carteira aberta.
+
+Separar três perguntas na análise: prazo realizado até o dinheiro creditado (SE5), tempo até a liquidação total incluindo abatimentos sem caixa (SE1/SE5), e exposição ainda aberta (saldo SE1 e idade do título). Compensação reduz o saldo a receber, mas não representa dinheiro entrado. E1_BAIXA registra a última data de baixa ou compensação e não substitui o histórico de cada movimento na SE5. Evitar somar saldo SE1 com baixa SE5 como se fossem a mesma medida.
+
+A auditoria deverá comparar valores e prazos no mesmo conjunto de títulos, separando principal recebido, compensação, desconto, juros/multa, estornos e saldo remanescente. Para títulos em aberto, apresentar saldo e envelhecimento por emissão/vencimento, sem inserir uma data futura de pagamento na média realizada. Avaliar se o indicador executivo continua sendo prazo de caixa e se a carteira aberta aparece como análise complementar. Confirmar a regra de negócio com o Financeiro antes de promover cenários a indicadores oficiais.
+
+## Correção de snapshots diários · 22/12/2026
+
+591, 624 e 625 são consultas sem parâmetro de data. Um ciclo deve emitir uma solicitação por relatório; a chave da Bronze deriva do dia real da captura. Filas antigas podem conter tarefas associadas a datas históricas, mas essas datas não alteram a resposta da Gobi. Ao reiniciar o worker, marcar as tarefas pendentes desse formato como ignoradas e manter uma tarefa snapshot por relatório no ciclo ativo. A agenda permanece no estado controlado pelo operador; este reparo não a ativa.

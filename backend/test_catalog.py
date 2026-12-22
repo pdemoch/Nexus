@@ -60,3 +60,14 @@ class Contracts(unittest.TestCase):
             )
             self.assertNotIn("start_date", params(report, "snapshot"))
         self.assertEqual(key(152, "snapshot", None), "current")
+
+    def test_daily_snapshots_have_one_task_per_cycle(self):
+        reports = {
+            591: ("Estrutura", "daily"),
+            624: ("Lotes", "daily"),
+            625: ("Custo", "daily"),
+        }
+        self.assertEqual(
+            list(plan(date(2026, 9, 1), date(2026, 12, 22), reports)),
+            [(591, "snapshot"), (624, "snapshot"), (625, "snapshot")],
+        )
